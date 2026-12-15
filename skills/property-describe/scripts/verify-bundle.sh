@@ -33,7 +33,15 @@ fi
 
 echo "OK bundle complete ($n files)"
 echo "SKILL_DIR=$SKILL_DIR"
-if [ -z "${CLAUDE_PLUGIN_ROOT:-}" ]; then
+# Plugin or copied-alone folder? Claude Code does not export CLAUDE_PLUGIN_ROOT to Bash
+# (measured 2026-12-15), so the plugin layout decides: skills/<name>/ two levels below a
+# root that carries the plugin manifest and the hook.
+PLUGIN_ROOT="$(cd "$SKILL_DIR/../.." 2>/dev/null && pwd)"
+in_plugin=0
+if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then in_plugin=1
+elif [ -f "$PLUGIN_ROOT/hooks/hooks.json" ] && grep -q '"name": *"obsidian-vault-autopilot"' "$PLUGIN_ROOT/.claude-plugin/plugin.json" 2>/dev/null; then in_plugin=1
+fi
+if [ "$in_plugin" -eq 0 ]; then
   echo "NOTE: not running as a Claude Code plugin. The frontmatter hook (hooks/hooks.json) is not active here; the skill's own post-write parse check is the only check."
 fi
 exit 0
