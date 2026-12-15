@@ -10,6 +10,10 @@ For implementation detail and internal release notes, see [`logs/changelog.md`](
 
 ## [Unreleased]
 
+## [0.6.1] — 2026-12-15
+
+Update with `claude plugin marketplace update neckarshore-ai`, then `claude plugin update obsidian-vault-autopilot@neckarshore-ai`, and restart Claude Code. Without the new version number, `update` reports 0.6.0 as current and keeps the older files.
+
 ### Added
 
 - **Skills stay in the vault** (#146). Every skill now judges notes from the vault alone; a call that leaves the vault (`gh`, git remote operations, `curl`, web, other MCP servers) needs the user's yes to that exact call, otherwise the signal is reported as unmeasured. Found live: note-quality-check called `gh` on another repository to judge whether a note was obsolete, with nobody asked under an auto-approving permission mode. `scripts/test-stay-in-the-vault.sh` holds every SKILL.md to the rule.
@@ -18,6 +22,7 @@ For implementation detail and internal release notes, see [`logs/changelog.md`](
 
 ### Fixed
 
+- **The bundle check no longer says "not running as a Claude Code plugin" inside the plugin.** Claude Code does not pass `CLAUDE_PLUGIN_ROOT` to shell commands, so every plugin run printed the note and claimed the frontmatter hook was off. The check now recognises the plugin by its folder layout; a skill folder installed alone (skills.sh) still gets the note. Found in a run inside Obsidian via Claudian.
 - **tag-manage: the report folder from the config note is checked when it is read** as well as when it is set. A `reportDir` that leads outside the vault, directly or through a symlink, is refused with the value named, and no report is written.
 - **note-quality-check: every write before the move; partial answers; clearer gate** (#143, found in the v0.6.0 live run). Trash metadata, tag and skill-log callout are written at the note's original path, checked, and only then is the note moved; nothing is written inside `_trash/` or `099_Archive/`. A note the answer leaves undecided is asked about once, then recorded as Park. The Trash gate takes notes back with `park 2` (not `keep 2`, easy to confuse with Keep) and no longer shows a "modified" date without a defined source. Keep and Park write nothing to the note. The `trash_origin` example in `references/trash-concept.md` uses single quotes, as the quoting rule requires.
 - **property-describe: a missing field, TBD writes, notes without tags** (#144, found in the v0.6.0 live run). Step 5 names recipe (c) for a note that has no `description`. Notes that get `description: TBD` now appear in the preview before anything is written, and get the tag and the skill-log row like every other write. Recipe (d) in `references/yaml-edits.md` says how to add a `tags:` field when a note has none (shared by every skill that tags). It also recognises a quoted `"tags":` or `'tags':` key, so such a note keeps its existing tags instead of having them replaced. Recipe (g) reorders only in a skill that names it; property-describe does not.

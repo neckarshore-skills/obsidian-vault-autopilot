@@ -15,6 +15,7 @@
 #   [4] every references/ or scripts/ path its markdown names exists in the copy
 #   [5] every relative require() in the copied .js files resolves inside the copy
 #   [6] every SKILL.md runs the bundle guard before its first write
+#   [9] the guard recognises the plugin layout without CLAUDE_PLUGIN_ROOT
 #
 # Exit 0 on PASS, 1 if any assertion fails.
 set -u
@@ -107,6 +108,20 @@ PY
 printf 'root version\n' > "$R/references/own.md"
 if node "$R/scripts/sync-skill-bundles.js" --write >/dev/null 2>&1; then fail "--write overwrote a hand-written file"
 else grep -q 'own file' "$R/skills/property-describe/references/own.md" && ok "--write refuses and keeps the hand-written file" || fail "hand-written file changed"; fi
+
+echo "[9] the guard tells plugin from copy by the folder layout (CLAUDE_PLUGIN_ROOT never reaches Bash)"
+# Measured 2026-12-15: inside a plugin run, Claude Code substitutes ${CLAUDE_SKILL_DIR} in the
+# SKILL.md text but exports neither it nor CLAUDE_PLUGIN_ROOT to Bash. So the env var alone
+# reports "not a plugin" in every real plugin run.
+for d in "$REPO_ROOT"/skills/*/; do
+  name=$(basename "$d")
+  out=$(env -u CLAUDE_PLUGIN_ROOT bash "$REPO_ROOT/skills/$name/scripts/verify-bundle.sh" 2>&1)
+  echo "$out" | grep -q '^NOTE: not running as a Claude Code plugin' \
+    && fail "$name: plugin layout reported as not a plugin" || ok "$name: plugin layout recognised without the env var"
+  out=$(env -u CLAUDE_PLUGIN_ROOT bash "$TMP/$name/scripts/verify-bundle.sh" 2>&1)
+  echo "$out" | grep -q '^NOTE: not running as a Claude Code plugin' \
+    && ok "$name: copied-alone folder still gets the note" || fail "$name: copied-alone folder lost the note"
+done
 
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]
