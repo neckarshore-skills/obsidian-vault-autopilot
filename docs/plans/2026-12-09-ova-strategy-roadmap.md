@@ -97,6 +97,8 @@ Decision labels (D1 to D7) refer to the maintainer decisions taken on 2026-12-09
 | 15 | Cowork measurement, then the Anthropic directory | measure first | Q1 2027 |
 | 16 | Decide on an Obsidian directory plugin | L | 2027 |
 
+> **Decided 2026-12-15 (Founder, question tool):** launch on **Tuesday 2027-01-19** (calendar week 3). Threshold, measured on 2027-02-18: at least **25 skills.sh installs** (counted from the listing), **15 new GitHub stars** (3 on 2026-12-15), **2 issues opened by people outside Neckarshore**. Missing two of the three means Q1 is re-prioritised. The figures are estimates; no baseline existed.
+
 **Before year end (about three weeks, not measured against the maintainer's calendar):** the core is items 1, 1b, 2, 3, 4 and 7, all of them security or the release that ships it. Items 1, 1b and 4 are each closer to M than to S. If the gates slip, items 5, 6 and 8 slip first. The launch moves to January: a launch between the holidays reaches little, while the release protects existing users and therefore comes first.
 
 ## 5. Lessons Learned 2026 (public phrasing)
