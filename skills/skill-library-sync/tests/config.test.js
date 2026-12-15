@@ -21,13 +21,13 @@ test('a vault with no config file gets the defaults', () => {
 test('the skill_library section is read from a yaml fence', () => {
   const v = vaultWith([
     '# Config', '', '```yaml', 'skill_library:',
-    '  library_path: "020_Processes/Library Meta/Skill Library"',
+    '  library_path: "Library Meta/Skill Library"',
     '  retired_subfolder: "Entfallen"',
     '  source_roots_extend:',
     '    - "~/Developer/projects/x"',
     '```', ''].join('\n'));
   const cfg = loadConfig(v);
-  assert.strictEqual(cfg.libraryPath, '020_Processes/Library Meta/Skill Library');
+  assert.strictEqual(cfg.libraryPath, 'Library Meta/Skill Library');
   assert.strictEqual(cfg.retiredSubfolder, 'Entfallen');
   assert.strictEqual(cfg.sourceRoots.length, 1);
   assert.ok(cfg.sourceRoots[0].startsWith(os.homedir()));
@@ -47,8 +47,8 @@ test('a yaml fence for something else, placed BEFORE the skill_library fence, is
     '  foo: "bar"',
     '```', '',
     '```yaml', 'skill_library:',
-    '  library_path: "020_Processes/Library Meta/Skill Library"',
+    '  library_path: "Library Meta/Skill Library"',
     '```', ''].join('\n'));
   const cfg = loadConfig(v);
-  assert.strictEqual(cfg.libraryPath, '020_Processes/Library Meta/Skill Library');
+  assert.strictEqual(cfg.libraryPath, 'Library Meta/Skill Library');
 });

@@ -1,6 +1,8 @@
 # Roadmap
 
-## v0.2.0 — tag-manage v2 + first-run report home (current)
+> **Current release: v0.6.0 (2026-12-10).** Releases after v0.2.0 (v0.3.0 to v0.6.0) are described in [CHANGELOG.md](CHANGELOG.md); the sections below are kept as history.
+
+## v0.2.0 — tag-manage v2 + first-run report home
 
 > v0.2.0 consolidates the tag-manage v2 milestone and adds the first-run report home. The version number had drifted: the v2 compliance work (Slice 1) and its production-copy UAT fixes both shipped under 0.1.7 without a bump, so existing installs received no update signal. v0.2.0 restores an honest version and bundles the new feature.
 >
@@ -57,7 +59,7 @@ Six skills that automate Obsidian vault management:
 | 3 | note-quality-check | Scores notes by quality, recommends what to keep or delete | beta |
 | 4 | property-describe | Generates concise description frontmatter from note content | beta |
 | 5 | property-classify | Sets lifecycle status and type properties automatically | beta |
-| 6 | property-enrich | Fills missing metadata: title, dates, aliases, source, priority | stable |
+| 6 | property-enrich | Fills missing metadata: title, created, modified | stable |
 
 **Launch-scope (4 skills, v0.1.1):** note-rename + inbox-sort + property-enrich (stable) + property-describe (in development). The 4 skills together cover the typical first-pass: rename poorly named files → sort the inbox → fill missing metadata → describe what each note is about. All 4 ship with the Windows pre-flight gate.
 

@@ -265,6 +265,41 @@ grep -q "findings-file.md" "$SKILL" \
   && ok "report: findings-file.md step present" \
   || fail "report: no findings-file step"
 
+# Trash gate (roadmap 2026-12-09 item 5): Trash is never decided from a table row alone.
+grep -qF "Trash Confirmation Gate" "$SKILL" \
+  && ok "Trash Confirmation Gate section present" \
+  || fail "Trash Confirmation Gate section missing"
+grep -qF "A cluster-wide or range Trash is refused" "$SKILL" \
+  && ok "cluster-wide / range Trash refused" \
+  || fail "cluster-wide / range Trash not refused"
+grep -qF "first 10 non-empty lines" "$SKILL" \
+  && ok "content excerpt shown before trash" \
+  || fail "no content excerpt before trash"
+grep -qF "| Why |" "$SKILL" \
+  && ok "walk-through table carries a Why column" \
+  || fail "walk-through table has no Why column"
+grep -qF '`all A` or `1-5 A, 6T`' "$SKILL" \
+  && fail "example still offers a range next to T without the gate" \
+  || ok "example no longer pairs a range with T"
+
+# ─── Issue #143 (live run 2026-12-10): gaps the executor hit ────────────────
+echo "[#143] Write order, partial answers, gate wording"
+TC="${REPO_ROOT}/references/trash-concept.md"
+grep -qF "Write before you move" "$SKILL" \
+  && ok "1: every write (metadata, tag, callout) happens before the move" || fail "1: no write-before-move rule; step 14 still writes into _trash/"
+grep -qF "never written after it reaches" "$SKILL" \
+  && ok "1: nothing is written inside _trash/ or 099_Archive/ after the move" || fail "1: write-after-move not forbidden"
+grep -qF "A note without a decision" "$SKILL" \
+  && ok "2: partial answer rule present" || fail "2: partial answer leaves notes undecided"
+grep -qF "park 2" "$SKILL" && ! grep -qF "keep 2" "$SKILL" \
+  && ok "3: gate takes notes back with park, not keep" || fail "3: gate still says keep for Park"
+grep -qF "modified <YYYY-MM-DD>" "$SKILL" \
+  && fail "4: gate still shows an undefined modified date" || ok "4: gate shows no undefined date field"
+grep -qF "Keep and Park write nothing" "$SKILL" \
+  && ok "5: Keep and Park leave no log row" || fail "5: unclear whether Keep gets a log row"
+grep -qE "^trash_origin: '" "$TC" \
+  && ok "6: trash-concept example quotes trash_origin in single quotes" || fail "6: trash-concept example still uses double quotes"
+
 # ─── Section [5/5] Drift guards (already-true claims, pinned) ────────────────
 echo "[5/5] Drift guards"
 

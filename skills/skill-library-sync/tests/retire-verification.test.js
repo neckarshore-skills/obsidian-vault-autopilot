@@ -74,6 +74,38 @@ test('a note whose recorded location is gone is still retired', () => {
   assert.strictEqual(result.unverified.length, 0);
 });
 
+// #99: an `ort` that names the plugin's skills CONTAINER, not one skill directory.
+// The SKILL.md probe misses one level too high; the old code read that miss as
+// "gone" and put a live plugin's note in the verified bucket. Measured 2026-09-15
+// on a container holding eight live skills.
+test('a note whose ort names a skills container with live skills inside is not retired (#99)', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sls-container-'));
+  livingSkill(root, 'understand');
+  livingSkill(root, 'understand-chat');
+  const container = path.join(root, 'repo', 'skills');
+  const f = fixture([{ title: 'Skill – understand-anything', body: note('understand-anything', container) }]);
+
+  const result = applyPlan(f.vault, { write: true, inventory: OTHER });
+
+  assert.ok(fs.existsSync(path.join(f.lib, 'Skill – understand-anything.md')),
+    'the note was retired although its recorded path is a live skills container');
+  assert.strictEqual(result.moved.length, 0);
+  assert.strictEqual(result.unverified.length, 1);
+  assert.strictEqual(result.unverified[0].reason, 'ort-is-not-a-skill-directory');
+});
+
+test('a recorded path that exists but holds no SKILL.md is not retired either (fail closed, #99)', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sls-emptydir-'));
+  const dir = path.join(root, 'leftover');
+  fs.mkdirSync(dir, { recursive: true });
+  const f = fixture([{ title: 'Skill – leftover', body: note('leftover', dir) }]);
+
+  const result = applyPlan(f.vault, { write: true, inventory: OTHER });
+
+  assert.ok(fs.existsSync(path.join(f.lib, 'Skill – leftover.md')));
+  assert.strictEqual(result.unverified[0].reason, 'ort-is-not-a-skill-directory');
+});
+
 test('a note that records no location at all is not retired (fail closed)', () => {
   const f = fixture([{ title: 'Skill – nowhere', body: note('nowhere', '') }]);
 

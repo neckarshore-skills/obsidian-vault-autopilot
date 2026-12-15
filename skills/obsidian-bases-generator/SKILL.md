@@ -6,6 +6,10 @@ description: Use when the user wants a live, database-like dashboard over their 
 
 # Obsidian Bases Generator
 
+**Stay in the vault:** judge every note from the vault alone. Any call that leaves the vault (`gh`, git remote operations, `curl`, web fetch or search, other MCP servers) needs the user's yes to that exact call first; otherwise report the signal as unmeasured. See `references/stay-in-the-vault.md`.
+
+**Own files first:** `references/…` and `scripts/…` in this skill and its references are inside this skill's folder, `${CLAUDE_SKILL_DIR}` (the folder of this SKILL.md). Before the first write of a run, run `bash "${CLAUDE_SKILL_DIR}/scripts/verify-bundle.sh"`. If it does not print `OK`, or the script itself is missing, stop before writing anything and show the user its output: the skill would otherwise write without its parse check and birthtime restore. Its `SKILL_DIR=` line is this folder's absolute path: where a command in a reference says `${CLAUDE_SKILL_DIR}`, write that path.
+
 Generate live, database-like dashboards over the vault by writing `.base` files. Unlike a passive format reference, this skill is proactive: it inspects which properties are actually populated across the vault and only proposes dashboards that will contain real data. A dashboard built on a property that only three notes use is noise, not signal.
 
 The core principle — scan first, propose second, write third. Never generate a Base against a property that does not meaningfully exist in the vault.
@@ -22,9 +26,9 @@ Per `docs/philosophy.md`, every skill has three zones:
 
 This skill obeys the plugin-wide conventions. Read them before writing:
 
-1. `../../references/vault-autopilot-note.md` — protected files and folders the scan must skip (`_vault-autopilot.md`, `_vault-autopilot/`, `_trash/`, and every `_*` / `.*` folder). Note: this file also documents the planned "Obsidian Base View" — this skill is the active realization of it.
-2. `../../references/findings-file.md` — the append-only findings ledger and its Class A–D severities.
-3. `../../references/config-spec.md` — `folders.excluded_prefixes` (default `["_", "."]`) and `scope` (`inbox` / `vault` / `folder:<path>`).
+1. `references/vault-autopilot-note.md` — protected files and folders the scan must skip (`_vault-autopilot.md`, `_vault-autopilot/`, `_trash/`, and every `_*` / `.*` folder). Note: this file also documents the planned "Obsidian Base View" — this skill is the active realization of it.
+2. `references/findings-file.md` — the append-only findings ledger and its Class A–D severities.
+3. `references/config-spec.md` — `folders.excluded_prefixes` (default `["_", "."]`) and `scope` (`inbox` / `vault` / `folder:<path>`).
 4. `references/bases-syntax.md` — the Bases file-format: filters, formulas, views, quoting, the two Duration/null pitfalls, and the verified `hasTag` / `inFolder` / `groupBy` matching semantics. Read this before writing any `.base` file.
 
 ## Step 1 — Vault discovery and property scan
@@ -32,7 +36,7 @@ This skill obeys the plugin-wide conventions. Read them before writing:
 Resolve the vault via `${OBSIDIAN_VAULT_PATH}` (no hardcoded paths — `docs/philosophy.md`). Then run the bundled scanner, which excludes the protected folders, parses YAML frontmatter, and reports property coverage, the tag inventory, and the folder inventory:
 
 ```bash
-python3 scripts/scan_properties.py "${OBSIDIAN_VAULT_PATH}" --json /tmp/vault-scan.json
+python3 "${CLAUDE_SKILL_DIR}/scripts/scan_properties.py" "${OBSIDIAN_VAULT_PATH}" --json /tmp/vault-scan.json
 ```
 
 Report the result to the user as a coverage table before proposing anything. Coverage — the percentage of notes carrying a property — is the deciding metric. Example shape (yours will differ; always use the live scan, never these numbers):
@@ -82,7 +86,7 @@ A `.base` file is pure YAML config — it does NOT get Obsidian Markdown propert
 Validate every generated base before writing is complete. A silently broken base renders as a YAML error, or a column that never appears, in Obsidian:
 
 ```bash
-python3 scripts/validate_base.py <generated-file>.base
+python3 "${CLAUDE_SKILL_DIR}/scripts/validate_base.py" <generated-file>.base
 ```
 
 The script checks valid YAML and that every `formula.X` referenced in `order`, `groupBy`, `summaries`, or `properties` is defined under `formulas`. It does not check the Bases expression language itself — so also confirm by eye against `references/bases-syntax.md`:
@@ -128,7 +132,7 @@ Mandatory after every run. Use the plugin's non-negotiable report shape (`docs/p
 - [n] notes scanned, read-only — no note was edited
 ```
 
-For anything the user should act on (unparseable frontmatter, a large metadata gap the scan surfaced), append a Class A–D entry to the findings ledger per `../../references/findings-file.md`:
+For anything the user should act on (unparseable frontmatter, a large metadata gap the scan surfaced), append a Class A–D entry to the findings ledger per `references/findings-file.md`:
 
 ```
 ${OBSIDIAN_VAULT_PATH}/_vault-autopilot/findings/<YYYY-MM-DD>-obsidian-bases-generator.md
@@ -177,4 +181,4 @@ The dashboard-worthy properties (above the ~20% coverage floor), captured verbat
 | `source` | 471 | 29% | apify/instagram-scraper (42), … |
 | `last_modified` | 418 | 26% | dates |
 
-Everything else scanned below 20% coverage (weak targets, not led with). Folder inventory: `020_Processes` (462), `030_Systems` (417), `010_Outcomes` (339), `001_Inbox` (332), `099_Archive` (37). Research-tag sub-scan: 41 notes, category tags Trading (11) / Finance (9) / OpenSource (8, incl. nested `OpenSource/AI-ML`) / Software (4, incl. nested `Software/DevTools`, `Software/Infrastructure`); status draft (22) / abandoned (1).
+Everything else scanned below 20% coverage (weak targets, not led with). Folder inventory: five top-level folders, from 462 notes down to 37. Research-tag sub-scan: 41 notes, category tags Trading (11) / Finance (9) / OpenSource (8, incl. nested `OpenSource/AI-ML`) / Software (4, incl. nested `Software/DevTools`, `Software/Infrastructure`); status draft (22) / abandoned (1).

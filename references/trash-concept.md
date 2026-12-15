@@ -31,7 +31,7 @@ Before moving a file to `_trash/`, add or update these YAML frontmatter properti
 ```yaml
 trashed: 2026-04-05
 trash_source: note-quality-check
-trash_origin: "XX Invest some time in cleanup into OPS/Old Note.md"
+trash_origin: 'XX Invest some time in cleanup into OPS/Old Note.md'
 ```
 
 | Property | Required | Description |

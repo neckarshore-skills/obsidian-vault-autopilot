@@ -53,7 +53,7 @@ If the format is not supported, the skill treats `created` as missing and falls 
 | 1 | `created` | `property-enrich` (bulk), `note-rename` / `inbox-sort` (per-note, Nahbereich) | Initial backfill or auto-enriched during skill run |
 | 2 | `modified` | (Obsidian handles this) | On every edit |
 | 3 | `title` | `property-enrich` | When missing or mismatched with filename |
-| 4 | `aliases` | `property-enrich` | When aliases can be derived from filename history |
+| 4 | `aliases` | — (no skill fills it yet) | Kept in canonical order by `property-enrich` when it is present |
 | 5 | `description` | `property-describe` | When missing |
 | 6 | `status`, `type` | `property-classify` | During lifecycle classification |
 | 7 | `tags` | `tag-manage` (v0.2.0) | During tag standardization |

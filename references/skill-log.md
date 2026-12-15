@@ -72,13 +72,13 @@ Every skill must follow these rules to prevent duplicates and ensure safe re-run
 
 ## Birthtime Preservation
 
-Every skill that writes to a note (tag, callout, or any edit) **must restore the filesystem birthtime** after the write. On APFS, Claude Code's Edit/Write tools create a new inode, resetting birthtime to "now". This destroys the original creation date.
+Every skill that writes to a note (tag, callout, or any edit) **must keep the note's filesystem birthtime**. Measured on APFS (2026-12-10, issue #142): Claude Code's Edit/Write tools, `sed -i` and `perl -pi` create a new inode, so the birthtime jumps to "now"; an in-place write (Python `open(p, 'w')`) keeps it. The modification time is **not** restored: the note was modified, and its mtime says so.
 
 ### Procedure
 
-1. **Before writing:** Read YAML `created` from frontmatter. If absent, read filesystem birthtime via `stat -f %B` (macOS) or `stat -c %W` (Linux). Store the timestamp.
-2. **After writing:** Restore birthtime via `touch -t YYYYMMDDhhmm.ss <file>`. On APFS, `touch -t` sets birthtime when the target timestamp is older than the current birthtime.
-3. **If no date source exists after auto-enrich:** This is rare — it means no filename date, no Git history, and no readable filesystem birthtime. If it occurs, restore from the pre-write filesystem birthtime captured before the write. Report the note as a Finding. Do not fabricate timestamps.
+1. **Before the first write to a note:** `bash "${CLAUDE_SKILL_DIR}/scripts/file-times.sh" capture <note>` prints its birthtime (epoch). Keep it with the note's original content.
+2. **After the last write to that note:** `bash "${CLAUDE_SKILL_DIR}/scripts/file-times.sh" restore <note> <epoch> [<YAML created, YYYY-MM-DD>]`. It sets the birthtime back to the captured value and leaves the mtime at the write time. Pass YAML `created` when the note has one: if `created` names an **earlier day** than the captured birthtime, the birthtime was already wrong (for example after a clone) and `created` (00:00) is used; a `created` on the same day keeps the real time of day.
+3. The script exits non-zero if the birthtime did not land; report the note as a Finding. Never set a time by hand with `touch -t`: a plain `touch -t` also moves the mtime into the past.
 
 ### Why This Matters
 
@@ -88,8 +88,8 @@ As of v0.1.0, note-rename and inbox-sort auto-enrich the YAML `created` field wh
 
 ### Cross-Platform Notes
 
-- **macOS (APFS):** `touch -t` updates birthtime if the new timestamp is older than current. `stat -f %B` reads birthtime as epoch.
-- **Linux (ext4):** Birthtime support varies by kernel version and filesystem. `stat -c %W` returns birthtime if available (0 if not). `touch -t` only sets mtime/atime — birthtime cannot be restored on ext4. On Linux, YAML `created` is the only reliable source.
+- **macOS (APFS):** `file-times.sh` lowers the birthtime with `touch -t` in UTC (a local time in the repeated daylight-saving hour is ambiguous) and then puts the mtime back from a reference file with `touch -m -r`, to the nanosecond. `stat -f %B` reads birthtime as epoch.
+- **Linux (ext4):** Birthtime support varies by kernel version and filesystem. `stat -c %W` returns birthtime if available (0 if not). Birthtime cannot be set on ext4; `file-times.sh restore` is a no-op there and says so. On Linux, YAML `created` is the only reliable source.
 
 ## Detection
 

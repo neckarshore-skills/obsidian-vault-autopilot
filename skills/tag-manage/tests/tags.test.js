@@ -365,3 +365,20 @@ test('#106: auditFindings { body: false } lists inline body tags as a finding, r
   assert.deepEqual(f.bodyTagNotes, [{ path: 'x/a.md', tags: ['webdesign', 'claudecode', 'uidesign'] }]);
   assert.deepEqual(auditFindings(notes).bodyTagNotes, []);
 });
+
+// Quoted keys (references/yaml-sanity.md Pattern 1b, shape α): "tags": and 'tags': are
+// valid YAML and the same key as tags:. A matcher that knows only the plain form reads no
+// tags from such a note and leaves an old tag behind on a rename.
+test('frontmatterTags: a quoted tags key is read like the plain one', () => {
+  assert.deepEqual(frontmatterTags('---\n"tags":\n  - ai\n---\nx\n').map((t) => t.tag), ['ai']);
+  assert.deepEqual(frontmatterTags("---\n'tags': [ai, css]\n---\nx\n").map((t) => t.tag), ['ai', 'css']);
+});
+test('applyOps rename: a quoted tags key is rewritten and keeps its quotes', () => {
+  assert.equal(applyOps('---\n"tags":\n  - ai\n---\nx\n', RENAME).text,
+    '---\n"tags":\n  - ml\n---\nx\n');
+  assert.equal(applyOps("---\n'tags': [ai, css]\n---\nx\n", RENAME).text,
+    "---\n'tags': [ml, css]\n---\nx\n");
+});
+test('frontmatterTags: an inside-colon key ("tags:":) is not a tags field (recipe f owns it)', () => {
+  assert.deepEqual(frontmatterTags('---\n"tags:": [ai]\n---\nx\n'), []);
+});

@@ -40,6 +40,6 @@ Rule #4 (zero-width-strip) additionally **excludes U+200D (ZWJ)**. The plugin's 
 
 ## Provenance
 
-- `OPS - Obsidian Linter Setup (AI-Paste Cleanup)` (Nexus vault) - the rule definitions.
-- `OPS - Linter Regex Test & Incident (Before-After)` (Nexus vault) - the before/after cases + the 2026-06-04 incident.
+- `OPS - Obsidian Linter Setup (AI-Paste Cleanup)` (the maintainer's own vault, not shipped) - the rule definitions.
+- `OPS - Linter Regex Test & Incident (Before-After)` (the maintainer's own vault, not shipped) - the before/after cases + the 2026-06-04 incident.
 - Live plugin config `data.json` (`customRegexes`) - byte-exact verification of rule #2 (citation) and the rule #4 invisible-char set (U+200D subsequently excluded - see Divergence), read under a user-gated production-vault access on 2026-06-16.

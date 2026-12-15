@@ -182,3 +182,15 @@ test('a rebuild with zero rows against an index that ALSO has zero rows still wr
   const text = fs.readFileSync(path.join(dir, '_Skill Library.md'), 'utf8');
   assert.ok(text.includes('## Legende'));
 });
+
+// CodeRabbit on #133: YAML comments inside the index frontmatter (# ..., ## ...) were taken
+// for the H1 and the first group heading, so the rebuild dropped the closing fence.
+test('YAML comments inside the index frontmatter are not taken for headings', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sls-idx-fmcomment-'));
+  fs.writeFileSync(path.join(dir, '_Skill Library.md'),
+    ['---', '# Index metadata', 'title: Skill Library — Index', '## Properties', '---', '',
+     '# Skill Library — Index', '', '## Skills', '', '| # | old |', '|---|---|', ''].join('\n'));
+  const md = rebuildIndex(dir, { write: false });
+  assert.ok(md.startsWith('---\n# Index metadata\ntitle: Skill Library — Index\n## Properties\n---\n'), 'frontmatter not preserved whole');
+  assert.ok(md.includes('\n# Skill Library — Index\n'), 'H1 lost');
+});

@@ -6,7 +6,7 @@
 
 **Organization:** Neckarshore AI
 **License:** MIT
-**Status:** Public (v0.5.0)
+**Status:** Public (v0.6.0)
 
 ## Plugin Structure
 
@@ -16,13 +16,25 @@
 skills/
   skill-name/
     SKILL.md               <- Main skill file
-references/                <- Shared reference docs
+    BUNDLE.txt             <- Generated: the shared files this skill carries (issue #148)
+    references/, scripts/  <- The skill's own files plus generated copies of the shared ones
+hooks/
+  hooks.json               <- PostToolUse frontmatter parse check (Write|Edit), scoped to the vault
+references/                <- Shared reference docs (the source; skills carry copies)
+scripts/
+  skill-bundle.json        <- Which shared files each skill needs at run time
+  sync-skill-bundles.js    <- --write copies them into the skill folders, --check is the CI drift gate
+  verify-bundle.sh         <- Each skill runs its copy before the first write; stops if a file is missing
+  check-frontmatter.js     <- Post-write parse check CLI (Node built-ins only)
+  lib/frontmatter-check.js <- Checker, quoteValue(), assertWritable() for the Node writers
 docs/
   philosophy.md            <- Product philosophy + design rules
 logs/
   changelog.md             <- Release notes
   run-history.md           <- Skill execution log
 ```
+
+**Every skill folder works on its own** (issue #148): `npx skills add` installs only `skills/<name>/`. Edit a shared file at the root, never its copy in a skill folder, then run `node scripts/sync-skill-bundles.js --write`. A skill that needs a new shared file gets it in `scripts/skill-bundle.json`. In a SKILL.md, a script is `${CLAUDE_SKILL_DIR}/scripts/...` and a reference is `references/...`; never `${CLAUDE_PLUGIN_ROOT}` or `../../`. `scripts/test-skill-bundles.sh` copies each folder alone and checks all of it.
 
 ## Skills (4 launch-scope + 7 in-development)
 

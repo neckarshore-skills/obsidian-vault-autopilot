@@ -170,3 +170,44 @@ test('CLI set-hierarchy: writes the hierarchy cluster into the config note', () 
     fs.readFileSync(path.join(v, 'Tag Manage Config.md'), 'utf8'));
   assert.deepEqual(cfg.hierarchy, { Investing: ['DayTrading', 'SwingTrading'] });
 });
+
+// The reportDir read back from the vault's config note is checked again on read, not only
+// when setReportDir writes it: a hand-edited or synced config must not point outside the vault.
+const { resolveConfigReportDir } = require('../scripts/report-home.js');
+
+test('resolveConfigReportDir: a vault-relative dir resolves inside the vault', () => {
+  const v = tmpVault({ 'x.md': 'x\n' });
+  assert.equal(resolveConfigReportDir(v, 'Meta/Tag Management'), path.join(v, 'Meta/Tag Management'));
+});
+
+test('resolveConfigReportDir: refuses .., absolute paths and a symlink that leaves the vault', () => {
+  const v = tmpVault({ 'x.md': 'x\n' });
+  assert.throws(() => resolveConfigReportDir(v, '../outside'), /must not escape/);
+  assert.throws(() => resolveConfigReportDir(v, 'a/../../outside'), /must not escape/);
+  assert.throws(() => resolveConfigReportDir(v, '/tmp/outside'), /vault-relative/);
+  const away = fs.mkdtempSync(path.join(os.tmpdir(), 'tagm-away-'));
+  fs.symlinkSync(away, path.join(v, 'link'));
+  assert.throws(() => resolveConfigReportDir(v, 'link/reports'), /outside the vault/);
+  // A dangling link counts too: its target may be created later, outside the vault.
+  fs.symlinkSync(path.join(away, 'missing'), path.join(v, 'dang'));
+  assert.throws(() => resolveConfigReportDir(v, 'dang'), /outside the vault|dangling/);
+  // A dangling link whose target runs through another link inside the vault that points away.
+  fs.symlinkSync(away, path.join(v, 'hop'));
+  fs.symlinkSync(path.join(v, 'hop', 'missing'), path.join(v, 'dang2'));
+  assert.throws(() => resolveConfigReportDir(v, 'dang2'), /outside the vault|dangling/);
+  fs.symlinkSync(path.join(v, 'missing-inside'), path.join(v, 'dang3'));
+  assert.throws(() => resolveConfigReportDir(v, 'dang3/reports'), /dangling/);
+});
+
+test('audit: a config note whose reportDir leaves the vault writes nothing outside it', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'tagm-parent-'));
+  const v = path.join(parent, 'vault');
+  fs.mkdirSync(v);
+  fs.writeFileSync(path.join(v, 'a.md'), '---\ntags:\n  - A\n---\nx\n');
+  fs.writeFileSync(path.join(v, 'Tag Manage Config.md'), '# Tag Manage Config\n\n```json\n{"reportDir": "../escaped"}\n```\n');
+  const cli = path.join(__dirname, '..', 'scripts', 'cli.js');
+  const r = spawnSync('node', [cli, 'audit', v, '--date', '2026-12-11'], { encoding: 'utf8' });
+  assert.notEqual(r.status, 0, 'audit must refuse');
+  assert.match(r.stderr, /escaped/);
+  assert.equal(fs.existsSync(path.join(parent, 'escaped')), false);
+});

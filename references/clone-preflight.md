@@ -17,7 +17,7 @@ This step emits a non-blocking warning when a clone-induced birthtime cluster is
 Run the detector against the configured vault root. The script is cross-platform — it works on macOS (Darwin `stat -f '%B'`), Linux (`stat -c '%W'` with mtime fallback), and Windows under MSYS / Git Bash (which provides Linux-style `stat`).
 
 ```bash
-eval "$(scripts/detect-clone-cluster.sh "$OBSIDIAN_VAULT_PATH")"
+eval "$(bash "${CLAUDE_SKILL_DIR}/scripts/detect-clone-cluster.sh" "$OBSIDIAN_VAULT_PATH")"
 ```
 
 This sets `CLUSTER_FOUND` and, when the value is `yes`, additionally sets `CLONE_CLUSTER_WINDOW_START`, `CLONE_CLUSTER_WINDOW_END`, and `CLUSTER_FILE_COUNT`.

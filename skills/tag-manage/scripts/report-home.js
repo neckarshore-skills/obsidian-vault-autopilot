@@ -49,6 +49,31 @@ function validateRelpath(relpath) {
   return relpath.replace(/\/+$/, '');
 }
 
+// The reportDir read back from the config note gets the same check as on write, plus a
+// containment check after resolving symlinks: a hand-edited or synced config note must not
+// send a report outside the vault. Returns the absolute dir; throws with the bad value.
+function resolveConfigReportDir(vault, relpathRaw) {
+  const relpath = validateRelpath(relpathRaw);
+  const root = fs.realpathSync(vault);
+  const abs = path.resolve(vault, relpath);
+  // Resolve the deepest part that exists; the rest is created later under it. lstat, not
+  // existsSync: a dangling symlink "exists" as a link and must be followed to its target.
+  const present = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+  let probe = abs;
+  while (!present(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
+  // A dangling link is refused outright: where it would lead is only knowable once its
+  // target exists, and resolving it on paper can be fooled by a second link.
+  if (fs.lstatSync(probe).isSymbolicLink() && !fs.existsSync(probe)) {
+    throw new Error(`report dir runs through a dangling symlink: ${relpathRaw}`);
+  }
+  const real = path.join(fs.realpathSync(probe), path.relative(probe, abs));
+  const rel = path.relative(root, real);
+  if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) {
+    throw new Error(`report dir resolves outside the vault: ${relpathRaw}`);
+  }
+  return abs;
+}
+
 function findConfigNote(vault, base = '') {
   for (const e of fs.readdirSync(path.join(vault, base), { withFileTypes: true })) {
     if (SKIP(e.name)) continue;
@@ -106,4 +131,4 @@ function setHierarchy(vault, parent, children) {
     (cfg) => `# Tag Manage Config\n\nVault-local config for the tag-manage skill. \`hierarchy\` declares parent -> child tag clusters; a flat child tag is promoted to \`Parent/Child\` via the nest recommendation.\n\n\`\`\`json\n${JSON.stringify(cfg, null, 2)}\n\`\`\`\n`);
 }
 
-module.exports = { suggestReportDir, setReportDir, setHierarchy };
+module.exports = { suggestReportDir, setReportDir, setHierarchy, resolveConfigReportDir };

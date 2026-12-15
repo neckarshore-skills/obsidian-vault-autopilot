@@ -186,7 +186,9 @@ function bodyTags(body) {
 
 // --- frontmatter tag reader (reps 1-4) --------------------------------------
 
-const FIELD_RE = /^(\s*)(tags|tag)\s*:(?!:)\s*(.*)$/;
+// Groups: 1 indent, 2 key as written (quotes kept), 3 quote char, 4 key name, 5 value.
+// The quoted forms "tags": and 'tags': are the same key (yaml-sanity.md Pattern 1b).
+const FIELD_RE = /^(\s*)((["']?)(tags|tag)\3)\s*:(?!:)\s*(.*)$/;
 const ITEM_RE = /^(\s*)-\s*(.+?)\s*$/;
 
 function frontmatterTagsFromLines(lines) {
@@ -194,8 +196,8 @@ function frontmatterTagsFromLines(lines) {
   for (let i = 0; i < lines.length; i++) {
     const m = lines[i].match(FIELD_RE);
     if (!m) continue;
-    const key = m[2];
-    const rest = m[3].trim();
+    const key = m[4];
+    const rest = m[5].trim();
     if (rest === '') {
       for (let j = i + 1; j < lines.length; j++) {
         const im = lines[j].match(ITEM_RE);
@@ -308,8 +310,8 @@ function rewriteFrontmatterTags(lines, map) {
   if (idx === -1) return { lines, changed: false };
 
   const indent = field[1];
-  const key = field[2];
-  const rest = field[3].trim();
+  const key = field[2]; // as written, so a rewrite keeps the user's quotes
+  const rest = field[5].trim();
 
   if (rest === '') {
     // block list — collect item lines, map, dedup op-collisions, preserve unchanged lines verbatim

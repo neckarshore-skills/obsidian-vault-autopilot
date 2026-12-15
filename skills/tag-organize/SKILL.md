@@ -5,13 +5,17 @@ description: Use when an Obsidian vault's flat tags should be organized into a n
 
 # Tag Organize
 
+**Stay in the vault:** judge every note from the vault alone. Any call that leaves the vault (`gh`, git remote operations, `curl`, web fetch or search, other MCP servers) needs the user's yes to that exact call first; otherwise report the signal as unmeasured. See `references/stay-in-the-vault.md`.
+
+**Own files first:** `references/…` and `scripts/…` in this skill and its references are inside this skill's folder, `${CLAUDE_SKILL_DIR}` (the folder of this SKILL.md). Before the first write of a run, run `bash "${CLAUDE_SKILL_DIR}/scripts/verify-bundle.sh"`. If it does not print `OK`, or the script itself is missing, stop before writing anything and show the user its output: the skill would otherwise write without its parse check and birthtime restore. Its `SKILL_DIR=` line is this folder's absolute path: where a command in a reference says `${CLAUDE_SKILL_DIR}`, write that path.
+
 Propose a nested tag hierarchy for a vault's flat, sprawling tags. The model
 groups existing flat tags into candidate parent/child families; you review,
 disambiguate, and approve; the deterministic engine applies the nests.
 
 This is the AI-driven companion to `tag-manage`. `tag-manage` does hygiene
 (rename/merge/remove, and *declared* nesting from config). `tag-organize`
-*proposes* the structure. The two share one engine (`skills/tag-manage/scripts/`);
+*proposes* the structure. The two share one engine (tag-manage's scripts; this skill carries a generated copy in its own `scripts/`);
 this skill adds the proposal + orchestration layer.
 
 ## What this does / does not do (Slice 1)
@@ -62,7 +66,7 @@ shared `tag-manage` CLI.
 **1. Induce candidate families (read-only):**
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/tag-manage/scripts/cli.js" induce "${OBSIDIAN_VAULT_PATH}"
+node "${CLAUDE_SKILL_DIR}/scripts/cli.js" induce "${OBSIDIAN_VAULT_PATH}"
 ```
 
 This writes `.tag-organize-clusters.json` (a dot-prefixed sidecar, never scanned) and,
@@ -97,7 +101,7 @@ ambiguous tags (top few per tag), never the whole vault.
 **4. Persist each approved cluster** (deterministic, no LLM):
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/tag-manage/scripts/cli.js" set-hierarchy "${OBSIDIAN_VAULT_PATH}" \
+node "${CLAUDE_SKILL_DIR}/scripts/cli.js" set-hierarchy "${OBSIDIAN_VAULT_PATH}" \
   --parent Business --children Business-Strategy,BusinessModel,business-dev
 ```
 
@@ -106,13 +110,14 @@ per approved cluster. The user may rename a proposed parent before you persist i
 (the proposal's casing is a starting point, not a mandate).
 
 **5. Apply the nests via the existing guarded path.** Re-audit to surface the
-nest recommendations the declared hierarchy now implies, then plan and apply:
+nest recommendations the declared hierarchy now implies, then plan and apply with
+the run id that audit's report prints (`**Run:**`):
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/tag-manage/scripts/cli.js" audit "${OBSIDIAN_VAULT_PATH}" --report-dir <dir>
-node "${CLAUDE_PLUGIN_ROOT}/skills/tag-manage/scripts/cli.js" plan  "${OBSIDIAN_VAULT_PATH}" --from-recs <dir>/.tag-manage-nest.json --ids 1,2
+node "${CLAUDE_SKILL_DIR}/scripts/cli.js" audit "${OBSIDIAN_VAULT_PATH}" --report-dir <dir>
+node "${CLAUDE_SKILL_DIR}/scripts/cli.js" plan  "${OBSIDIAN_VAULT_PATH}" --from-recs <dir>/.tag-manage-nest.json --run <run> --ids 1,2
 # Human gate: "I will nest tags in N notes in <vault>. Confirm?" — wait for yes.
-node "${CLAUDE_PLUGIN_ROOT}/skills/tag-manage/scripts/cli.js" apply "${OBSIDIAN_VAULT_PATH}" --from-recs <dir>/.tag-manage-nest.json --ids 1,2 --write
+node "${CLAUDE_SKILL_DIR}/scripts/cli.js" apply "${OBSIDIAN_VAULT_PATH}" --from-recs <dir>/.tag-manage-nest.json --run <run> --ids 1,2 --write
 ```
 
 A nest is a rename onto a slash path, so it rides the same `applyOps` + survival +
@@ -131,7 +136,7 @@ dictionary in v1 — you translate natively.
 lists singletons + doubletons:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/tag-manage/scripts/cli.js" audit "${OBSIDIAN_VAULT_PATH}" --report-dir <dir>
+node "${CLAUDE_SKILL_DIR}/scripts/cli.js" audit "${OBSIDIAN_VAULT_PATH}" --report-dir <dir>
 ```
 
 **2. Identify DE<->EN pairs where BOTH halves exist in the inventory.** Only propose a
@@ -167,9 +172,9 @@ is mechanically a rename op:
 other op:
 
 ```bash
-node "${CLAUDE_PLUGIN_ROOT}/skills/tag-manage/scripts/cli.js" plan  "${OBSIDIAN_VAULT_PATH}" --from-recs <dir>/.tag-organize-merges.json
+node "${CLAUDE_SKILL_DIR}/scripts/cli.js" plan  "${OBSIDIAN_VAULT_PATH}" --from-recs <dir>/.tag-organize-merges.json
 # Human gate: "I will merge N cross-language tag pairs in <vault>. Confirm?" — wait for yes.
-node "${CLAUDE_PLUGIN_ROOT}/skills/tag-manage/scripts/cli.js" apply "${OBSIDIAN_VAULT_PATH}" --from-recs <dir>/.tag-organize-merges.json --write
+node "${CLAUDE_SKILL_DIR}/scripts/cli.js" apply "${OBSIDIAN_VAULT_PATH}" --from-recs <dir>/.tag-organize-merges.json --write
 ```
 
 The apply boundary runs a two-tier validator on every `--from-recs` sidecar. Tier 1

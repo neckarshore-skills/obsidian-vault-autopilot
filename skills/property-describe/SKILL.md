@@ -6,6 +6,10 @@ description: Use when Obsidian vault notes need AI-generated description propert
 
 # Property Describe
 
+**Stay in the vault:** judge every note from the vault alone. Any call that leaves the vault (`gh`, git remote operations, `curl`, web fetch or search, other MCP servers) needs the user's yes to that exact call first; otherwise report the signal as unmeasured. See `references/stay-in-the-vault.md`.
+
+**Own files first:** `references/…` and `scripts/…` in this skill and its references are inside this skill's folder, `${CLAUDE_SKILL_DIR}` (the folder of this SKILL.md). Before the first write of a run, run `bash "${CLAUDE_SKILL_DIR}/scripts/verify-bundle.sh"`. If it does not print `OK`, or the script itself is missing, stop before writing anything and show the user its output: the skill would otherwise write without its parse check and birthtime restore. Its `SKILL_DIR=` line is this folder's absolute path: where a command in a reference says `${CLAUDE_SKILL_DIR}`, write that path.
+
 Generate a concise `description` property for vault notes by reading their content and distilling it to one sentence (max 250 characters). Like a meta description for a web page — scannable, specific, English.
 
 ## Principle: Core + Nahbereich + Report
@@ -36,7 +40,7 @@ This skill reads full note content and generates AI summaries. It is the most ex
 
 Process only if ALL true:
 1. Has real content (2+ sentences beyond frontmatter/headings)
-2. `description` is missing, empty, or placeholder (`TBD`, `TODO`, `...`, `PLACEHOLDER`, `FIXME`, any string < 10 chars)
+2. `description` is missing, empty, or placeholder (`TBD`, `TODO`, `...`, `PLACEHOLDER`, `FIXME`, any string < 10 chars), judged on the unquoted value (`'TBD'` is `TBD`; `references/yaml-edits.md` § "Quoting written values", reading a value back)
 3. Not protected (`status: permanent` or `status: evergreen`)
 
 **Too-thin notes** (< 2 sentences): write `description: TBD` and move on. Skip if already `TBD`.
@@ -54,8 +58,8 @@ Process only if ALL true:
 
 Before **every** invocation of this skill — including resumed sessions and re-triggers within the same conversation:
 
-1. **Always (every OS):** Run [`references/clone-preflight.md`](../../references/clone-preflight.md). It detects clone-induced birthtime clusters and emits a WARN before any date-derivation runs. Cross-platform — applies on macOS, Linux, and Windows. WARN-flow only; skill execution continues.
-2. **On Windows additionally:** Follow [`references/windows-preflight.md`](../../references/windows-preflight.md) end-to-end (registry check, trailing-dot folder detection, Windows-aware file-enumeration pattern). The enumeration pattern in Step 6 of that preflight applies to every subsequent file-listing call this skill makes — the per-note iteration in `Filter` (step 2 below) and any vault-scope walks included. On macOS or Linux, this preflight is a no-op.
+1. **Always (every OS):** Run [`references/clone-preflight.md`](references/clone-preflight.md). It detects clone-induced birthtime clusters and emits a WARN before any date-derivation runs. Cross-platform — applies on macOS, Linux, and Windows. WARN-flow only; skill execution continues.
+2. **On Windows additionally:** Follow [`references/windows-preflight.md`](references/windows-preflight.md) end-to-end (registry check, trailing-dot folder detection, Windows-aware file-enumeration pattern). The enumeration pattern in Step 6 of that preflight applies to every subsequent file-listing call this skill makes — the per-note iteration in `Filter` (step 2 below) and any vault-scope walks included. On macOS or Linux, this preflight is a no-op.
 
 Run the checks freshly each time. Do not assume a previous turn's pass result still holds — registry state, folder topology, and birthtime clustering can change between invocations and previous results are not authoritative.
 
@@ -87,9 +91,9 @@ Run the checks freshly each time. Do not assume a previous turn's pass result st
      The inner `[^":]+` (NO inside-colon allowed) is what distinguishes shape α (matched here) from shape β (handled in 2a — SKIP). Apply "Which Notes Get a Description" rules (missing/placeholder/too-thin).
    - **2c. Clone-cluster gate for cooldown evaluation.** Before applying cooldown_days, for each candidate note where YAML `created` is absent: detect the vault-scope clone-cluster window per `references/clone-cluster-detection.md` § "Cluster Window Detection" once per invocation, then invoke recipe (a) `is_birthtime_in_clone_cluster_window`. If recipe (a) returns 0 (in cluster) AND recipe (b) `has_alternate_date_source` returns 1 (no alt source), DEFER cooldown evaluation: treat the file as `cooldown unknown`, SKIP description generation, and log Class-C "clone-cluster birthtime, no alt source — cooldown undecidable" in the findings file. The note is reported in the Skipped section (not silently dropped). Otherwise, evaluate cooldown_days against the available date source (YAML `created`, filename, git, or filesystem birthtime if not in cluster). Behavior gated by config `clone_cluster_skip` (default `true`); when `false`, cooldown falls through to filesystem birthtime as before.
 3. **Generate** — read content, produce 250-char summary per note. For long notes (5000+ words): read title, first 50 lines, headings, last 10 lines.
-4. **Preview** — show table (filename, generated description, char count). Wait for confirmation. User can approve all, review individually, or reject specific entries.
-5. **Write** — pre-write, call `references/yaml-sanity.md` again as defense-in-depth (sanity-check is idempotent). Set `description` in YAML frontmatter. Line-by-line replacement only (never `str.replace`, never multi-line regex). See `references/yaml-edits.md` for the canonical recipes (recipe b — replace single field value). Preserve all other fields. Single-quote the value, escape apostrophes by doubling (`'`→`''`).
-6. **Skill Log** — for each described file: add `VaultAutopilot` tag and append skill log callout row (see `references/skill-log.md`). YAML tag-list edits and skill-log callout edits MUST follow `references/yaml-edits.md` (recipes d + e).
+4. **Preview** — show table (filename, generated description, char count), including the too-thin notes that will get `description: TBD`, marked as TBD. Nothing is written before this confirmation. Wait for confirmation. User can approve all, review individually, or reject specific entries.
+5. **Write** — pre-write, call `references/yaml-sanity.md` again as defense-in-depth (sanity-check is idempotent). Set `description` in YAML frontmatter. Line-by-line replacement only (never `str.replace`, never multi-line regex). See `references/yaml-edits.md`: recipe (b) replaces an existing `description` (plain or quoted key, kept as written), recipe (c) adds it when the note has none. Preserve all other fields; this skill does not reorder (recipe (g) is property-enrich's pass). Write `description` single-quoted with apostrophes doubled, on one line (`references/yaml-edits.md` § "Quoting written values").
+6. **Skill Log** — for each note this run wrote, a description or `TBD` alike: add `VaultAutopilot` tag and append skill log callout row (see `references/skill-log.md`). YAML tag-list edits and skill-log callout edits MUST follow `references/yaml-edits.md` (recipes d + e). **Post-write parse check (mandatory):** before the first write of the run, run `node --version` and stop before writing anything if it fails (see `references/yaml-edits.md` § "Post-write parse check", step 0); keep each note's original content before its first write in this run; after the batch of field and skill-log writes, run `node "${CLAUDE_SKILL_DIR}/scripts/check-frontmatter.js" <every note written>` and handle every note it reports `INVALID` as that section's step 4 says (restore what this run broke, as a Class-A finding; keep and report a note that was invalid before the run) — see `references/yaml-edits.md` § "Post-write parse check".
 7. **Write findings file** — for any non-trivial Findings (Class A/B/C/D as defined in `references/findings-file.md`), append a section to `<VAULT>/_vault-autopilot/findings/<YYYY-MM-DD>-property-describe.md`. Create the folder chain if missing. Never edit prior findings — append-only ledger.
 8. **Report and log** — append to `logs/run-history.md`.
 

@@ -21,7 +21,7 @@ in full before processing sensitive content.
 
 **Eleven skills** manage your vault automatically: four launch-scope skills validated to Gold-Run coverage (three stable, `property-describe` still beta), plus seven more shipped in beta and usable today.
 
-> **New in v0.5.0:** `tag-manage` keeps the brand spellings your vault already uses (`iOS`, `VibeCoding`) and asks instead of guessing when two spellings disagree, and a frontmatter-only mode (`"bodyTags": "report"`) leaves `#tags` in note text untouched. `skill-library-sync` no longer retires skills it never looked for, sees symlinked skills, and keeps your own frontmatter.
+> **New in v0.6.0 (safety release):** every free-text value a skill writes (titles, descriptions) is single-quoted, and written notes are checked: by a plugin hook for Claude's Write/Edit, in code before the write for OVA's own scripts, and by a SKILL.md instruction (not a mechanism) for other script writes. If you ran `property-enrich` or `property-describe` before, check your vault (command in the [v0.6.0 release notes](CHANGELOG.md)). `note-quality-check` shows a note's content before anything goes to the trash; `skill-library-sync` no longer walks the vault root or retires live skills.
 
 ### Launch-scope skills (Gold-Run validated)
 
@@ -29,7 +29,7 @@ in full before processing sensitive content.
 |---|-------|-------------|--------|
 | 1 | **inbox-sort** | Moves notes from inbox root into existing subfolders based on content | ✅ stable |
 | 2 | **note-rename** | Renames poorly named files and updates all backlinks | ✅ stable |
-| 3 | **property-enrich** | Fills missing metadata (title, dates, aliases, source, priority) and finalizes frontmatter into a canonical, readable order (`title` first … `tags` last); `modified` carries a `HH:MM` timestamp | ✅ stable |
+| 3 | **property-enrich** | Fills missing metadata (`title`, `created`, `modified`) and finalizes frontmatter into a canonical, readable order (`title` first … `tags` last); `modified` carries a `HH:MM` timestamp | ✅ stable |
 | 4 | **property-describe** | Generates concise `description` frontmatter from note content | 🧪 beta |
 
 The **🧪 beta** skill is usable today with caveats — behavior may still change before v1.0. All four launch-scope skills have been validated across multiple vault topologies (macOS native, Windows clone, PowerShell clone, robocopy clone).
@@ -97,8 +97,11 @@ New to this plugin? Follow the **[Getting Started](docs/getting-started.md)** gu
 | 3 | **Cooldown** | Files newer than 3 days (configurable) are protected from automation. Gives you time to notice new notes before automation touches them. |
 | 4 | **Skill Log** | Every action is logged with timestamp, skill name, and what changed — in the note frontmatter and in `logs/run-history.md`. |
 | 5 | **Secret Detection** | Files containing API keys, recovery phrases, or financial data are detected. `inbox-sort` flags them in the report for your review; `note-rename` moves them to `_secret/` automatically. In either case, they are never silently sorted into normal categories. |
+| 6 | **Stay in the vault** | Skills judge your notes from the vault alone. A call that leaves the vault (GitHub, the web, other connected services) needs your yes to that exact call first; otherwise the signal is reported as unmeasured. See [`references/stay-in-the-vault.md`](references/stay-in-the-vault.md). |
 
 ### Known Limitations
+
+- **Install as a Claude Code plugin.** Each skill folder carries its own references and scripts and checks them before its first write, so a skill installed alone (for example with `npx skills add`) stops instead of writing unsafely. The frontmatter hook (`hooks/hooks.json`) comes only with the plugin install; elsewhere the skill's own post-write parse check is the only check. OVA is not listed on skills.sh yet.
 
 - **Fresh clones confuse cooldown.** A vault cloned with `cp -R`, Windows Explorer, `git clone`, or a GitHub ZIP download has fresh birthtimes on every file. Without YAML `created` coverage, cooldown will protect everything and skills will no-op. Run `property-enrich` first. Finder and `ditto -V` on macOS preserve birthtimes. See [Cloning Guide](docs/cloning-guide.md).
 - **Obsidian Sync + clone-in-neighbor-folder is dangerous.** If Sync is active and you clone into a folder Sync can see, operations on the clone may propagate back. Always disable Sync on the clone first.
@@ -138,6 +141,42 @@ Then install the plugin:
 
 > **Note:** Run each command as a separate Claude Code input. Pasting both lines as one input causes Claude Code to treat the entire string as the marketplace source and the clone falls back to SSH.
 
+### Updating
+
+Plugins do not update themselves. After a new release, refresh the marketplace in a terminal:
+
+```bash
+claude plugin marketplace update neckarshore-ai
+```
+
+Then update the plugin:
+
+```bash
+claude plugin update obsidian-vault-autopilot@neckarshore-ai
+```
+
+Restart your Claude Code sessions afterwards; a running session keeps the old version.
+
+### Inside Obsidian (Claudian)
+
+The [Claudian](https://github.com/YishenTu/claudian) plugin runs Claude Code inside Obsidian, and the skills work there. Tested 2026-12-10: the skills appear under `/`, and a preview-only run changed no file. Two ways to load them:
+
+1. **Your user plugins** (Claudian's default, setting "Load user Claude Code settings" on): install as above and the skills are there. This also applies your user-level permission rules inside Obsidian.
+2. **Per vault** (that setting off): put this into `.claude/settings.json` in the vault folder:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "neckarshore-ai": {
+      "source": { "source": "github", "repo": "neckarshore-skills/neckarshore-plugins" }
+    }
+  },
+  "enabledPlugins": { "obsidian-vault-autopilot@neckarshore-ai": true }
+}
+```
+
+If Claudian shows "Model unavailable", see its [troubleshooting guide](https://github.com/YishenTu/claudian/blob/main/docs/troubleshooting.md). Slow session-start hooks in your user settings can exceed its 30-second startup check.
+
 ### Manual
 
 Clone the marketplace repo and register it as a local marketplace:
@@ -162,6 +201,7 @@ And install the plugin:
 ### Prerequisites
 
 - [Claude Code](https://claude.ai/code) with plugin support
+- [Node.js](https://nodejs.org) 18 or newer — the skills that write notes check every written note with it, and stop before writing if it is missing
 - An Obsidian vault (any structure, any size)
 - Set your vault path:
   ```bash

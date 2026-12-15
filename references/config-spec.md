@@ -158,7 +158,7 @@ Every section above puts **bare** keys inside its fence under an H2 heading (`##
 
 | # | Key | Default | Type | Description |
 |---|-----|---------|------|-------------|
-| 1 | `library_path` | *(empty)* | Path, vault-relative | Folder holding the Skill Library notes. Not home-expanded — it is a path inside the vault, not on disk. Empty means unconfigured; see the warning below. |
+| 1 | `library_path` | *(empty)* | Path, vault-relative | Folder holding the Skill Library notes. Not home-expanded — it is a path inside the vault, not on disk. Empty means unconfigured: `diff` and `apply` refuse, `scan` reads no notes. |
 | 2 | `retired_subfolder` | `Entfallen` | String | Subfolder under `library_path` that retired notes are moved into. Never deleted, only relocated and re-labelled. |
 | 3 | `reference_host` | *(empty)* | String | The one machine allowed to run `apply --write`. The inventory is per machine (its own skills and installed plugins), so with a vault synced between machines a write from another one rebuilds the library in that machine's picture. On macOS the name is `scutil --get LocalHostName` (System Settings > Sharing), elsewhere the host name; compared without regard to case. Empty means any machine may write. |
 | 4 | `source_roots` | `[]` | List | Additional repository roots whose `skills/` subdirectory holds skills that are not installed as plugins. `~` is expanded. Additive by construction — see below. |
@@ -182,7 +182,7 @@ cooldown_days: 0
 
 ```yaml
 skill_library:
-  library_path: "020_Processes/Library Meta/Skill Library"
+  library_path: "Library Meta/Skill Library"
   retired_subfolder: "Entfallen"
   source_roots:
     - "~/Developer/projects/neckarshore-skills/photo-autopilot"
@@ -196,7 +196,7 @@ skill_library:
 
 | # | What you write | What the reader sees | Consequence |
 |---|----------------|----------------------|-------------|
-| 1 | No config file at all | `library_path: ''` | The whole vault becomes the candidate surface. This is [#93](https://github.com/neckarshore-skills/obsidian-vault-autopilot/issues/93). |
+| 1 | No config file at all, or an empty `library_path` | `library_path: ''` | No library: `scan` reads no notes and says so; `diff` and `apply` refuse with exit 2. The vault root is never searched in its place ([#93](https://github.com/neckarshore-skills/obsidian-vault-autopilot/issues/93)). |
 | 2 | List items indented by 2 spaces (a `- "~/a"` item aligned with `source_roots:`) | Empty `source_roots` | Valid YAML, silently dropped. This is the most likely hand-written form. Items need **exactly 4** spaces. |
 | 3 | `source_roots_override:` | Empty `source_roots` | Not a recognized key. Every configured root is lost. |
 | 4 | `source_roots_extend:` | Identical to `source_roots` | Accepted as a synonym, not as different semantics. |

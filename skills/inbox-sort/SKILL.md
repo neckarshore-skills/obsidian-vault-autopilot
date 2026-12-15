@@ -6,6 +6,10 @@ description: Use when an Obsidian vault inbox is cluttered and notes need sortin
 
 # Inbox Sort
 
+**Stay in the vault:** judge every note from the vault alone. Any call that leaves the vault (`gh`, git remote operations, `curl`, web fetch or search, other MCP servers) needs the user's yes to that exact call first; otherwise report the signal as unmeasured. See `references/stay-in-the-vault.md`.
+
+**Own files first:** `references/…` and `scripts/…` in this skill and its references are inside this skill's folder, `${CLAUDE_SKILL_DIR}` (the folder of this SKILL.md). Before the first write of a run, run `bash "${CLAUDE_SKILL_DIR}/scripts/verify-bundle.sh"`. If it does not print `OK`, or the script itself is missing, stop before writing anything and show the user its output: the skill would otherwise write without its parse check and birthtime restore. Its `SKILL_DIR=` line is this folder's absolute path: where a command in a reference says `${CLAUDE_SKILL_DIR}`, write that path.
+
 Move notes from inbox root into four buckets: `_Work`, `_Personal`, `_Edge Cases`, `WebCaptures & Social`. Fast, reliable, no over-analysis.
 
 ## Principle: Core + Nahbereich + Report
@@ -41,8 +45,8 @@ The `_` prefix on Work, Personal, Edge Cases, and Attachments keeps sort buckets
 
 Before **every** invocation of this skill — including resumed sessions and re-triggers within the same conversation:
 
-1. **Always (every OS):** Run [`references/clone-preflight.md`](../../references/clone-preflight.md). It detects clone-induced birthtime clusters and emits a WARN before any date-derivation runs. Cross-platform — applies on macOS, Linux, and Windows. WARN-flow only; skill execution continues.
-2. **On Windows additionally:** Follow [`references/windows-preflight.md`](../../references/windows-preflight.md) end-to-end (registry check, trailing-dot folder detection, Windows-aware file-enumeration pattern). The enumeration pattern in Step 6 of that preflight applies to every subsequent file-listing call this skill makes — `List inbox root files` (step 4 below) and any inbox-tree descent included. On macOS or Linux, this preflight is a no-op.
+1. **Always (every OS):** Run [`references/clone-preflight.md`](references/clone-preflight.md). It detects clone-induced birthtime clusters and emits a WARN before any date-derivation runs. Cross-platform — applies on macOS, Linux, and Windows. WARN-flow only; skill execution continues.
+2. **On Windows additionally:** Follow [`references/windows-preflight.md`](references/windows-preflight.md) end-to-end (registry check, trailing-dot folder detection, Windows-aware file-enumeration pattern). The enumeration pattern in Step 6 of that preflight applies to every subsequent file-listing call this skill makes — `List inbox root files` (step 4 below) and any inbox-tree descent included. On macOS or Linux, this preflight is a no-op.
 
 Run the checks freshly each time. Do not assume a previous turn's pass result still holds — registry state, folder topology, and birthtime clustering can change between invocations and previous results are not authoritative.
 
@@ -76,8 +80,8 @@ Run the checks freshly each time. Do not assume a previous turn's pass result st
    - Genuinely ambiguous → `_Edge Cases`
 10. **Preview** — show routing plan grouped by bucket (see `references/report-format-inbox-sort.md`). Include secret-flagged notes with a warning marker. Wait for user confirmation. User can override individual assignments.
 11. **Move files** — use Bash `mv` with proper quoting for special characters. Preserve original filenames.
-12. **Skill Log** — for each moved file: add `VaultAutopilot` tag and append skill log callout row (see `references/skill-log.md`). YAML tag-list edits and skill-log callout edits MUST follow `references/yaml-edits.md` (recipes d + e).
-13. **Birthtime preservation** — after writing tag/callout, restore filesystem birthtime from the YAML `created` value saved in step 5. Use `touch -t` (see `references/skill-log.md` § Birthtime Preservation). After auto-enrich in step 5, YAML `created` is almost always available. Restore from it. If auto-enrich found no source, restore from the pre-write birthtime captured in step 5.
+12. **Skill Log** — for each moved file: add `VaultAutopilot` tag and append skill log callout row (see `references/skill-log.md`). YAML tag-list edits and skill-log callout edits MUST follow `references/yaml-edits.md` (recipes d + e). **Post-write parse check (mandatory):** before the first write of the run, run `node --version` and stop before writing anything if it fails (see `references/yaml-edits.md` § "Post-write parse check", step 0); keep each note's original content before its first write in this run; after the batch of field and skill-log writes, run `node "${CLAUDE_SKILL_DIR}/scripts/check-frontmatter.js" <every note written>` and handle every note it reports `INVALID` as that section's step 4 says (restore what this run broke, as a Class-A finding; keep and report a note that was invalid before the run) — see `references/yaml-edits.md` § "Post-write parse check".
+13. **Birthtime preservation** — after writing tag/callout, restore the filesystem birthtime with `scripts/file-times.sh restore <note> <birthtime captured before the first write> <YAML created>` (see `references/skill-log.md` § Birthtime Preservation). Never a plain `touch -t`: it also moves the modification time into the past.
 14. **Write findings file** — for any non-trivial Findings (Class A/B/C/D as defined in `references/findings-file.md`), append a section to `<VAULT>/_vault-autopilot/findings/<YYYY-MM-DD>-inbox-sort.md`. Create the folder chain if missing. Never edit prior findings — append-only ledger.
 15. **Write report** — see format below.
 

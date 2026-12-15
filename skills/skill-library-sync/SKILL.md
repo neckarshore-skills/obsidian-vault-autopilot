@@ -6,6 +6,10 @@ description: Use when a vault holds a library of notes about Claude Code skills 
 
 # Skill Library Sync
 
+**Stay in the vault:** judge every note from the vault alone. Any call that leaves the vault (`gh`, git remote operations, `curl`, web fetch or search, other MCP servers) needs the user's yes to that exact call first; otherwise report the signal as unmeasured. See `references/stay-in-the-vault.md`.
+
+**Own files first:** `references/…` and `scripts/…` in this skill and its references are inside this skill's folder, `${CLAUDE_SKILL_DIR}` (the folder of this SKILL.md). Before the first write of a run, run `bash "${CLAUDE_SKILL_DIR}/scripts/verify-bundle.sh"`. If it does not print `OK`, or the script itself is missing, stop before writing anything and show the user its output: the skill would otherwise write without its parse check and birthtime restore. Its `SKILL_DIR=` line is this folder's absolute path: where a command in a reference says `${CLAUDE_SKILL_DIR}`, write that path.
+
 Reconcile the vault's Skill Library against the skills that actually exist: the
 user's own skills, the installed plugins, and the repositories named in the
 config. Create what is missing, re-locate what moved, retire what is gone.
@@ -59,30 +63,36 @@ write only after the user confirms.
 
 ## Shared conventions
 
-1. `../../references/vault-autopilot-note.md` - protected files and folders.
-2. `../../references/findings-file.md` - the append-only findings ledger. This
+1. `references/vault-autopilot-note.md` - protected files and folders.
+2. `references/findings-file.md` - the append-only findings ledger. This
    skill's own ledger diverges from that convention - see "Findings" below.
-3. `../../references/config-spec.md` - the `skill_library` config section.
+3. `references/config-spec.md` - the `skill_library` config section.
 
 ## Step 1 - Scan
 
-    node "${CLAUDE_PLUGIN_ROOT}/skills/skill-library-sync/scripts/cli.js" scan "$OBSIDIAN_VAULT_PATH"
+    node "${CLAUDE_SKILL_DIR}/scripts/cli.js" scan "$OBSIDIAN_VAULT_PATH"
 
 Prints how many skills exist and how many notes describe them. Writes nothing.
+Without a configured `library_path` it reads no notes at all and says so: the
+vault root is never searched in place of the library (#93).
 
 ## Step 2 - Diff
 
-    node "${CLAUDE_PLUGIN_ROOT}/skills/skill-library-sync/scripts/cli.js" diff "$OBSIDIAN_VAULT_PATH"
+    node "${CLAUDE_SKILL_DIR}/scripts/cli.js" diff "$OBSIDIAN_VAULT_PATH"
 
 Prints the four buckets - created, relocated, retired, renamed - plus
 `unverified` and conflicts, each with a count, and names every note that would
-change. Writes nothing.
+change. Writes nothing. Without a configured `library_path` it refuses with exit
+2 and builds no plan.
 
 `unverified` is the fence-4 bucket: notes the run declined to retire, each with
 its reason. `skill-still-at-recorded-location` means the skill is on disk and
 the note is right - configure a `source_root` so the inventory can see it.
 `no-recorded-location` means the note itself has no `ort` to check - repair the
-note.
+note. `ort-is-not-a-skill-directory` means the recorded path still exists but
+holds no `SKILL.md` - typically an `ort` naming a plugin's `skills/` folder
+rather than one skill inside it (#99); point the note's `ort` at the skill's
+own directory. Only a recorded path that is gone entirely counts as retired.
 
 A note you filed under another origin (for example a hand-made
 `Skill – x (projekt-lokal)` note for a skill that now comes in through a
@@ -111,8 +121,8 @@ Show this output to the user. Do not proceed without an explicit confirmation.
 
 ## Step 3 - Apply
 
-    node "${CLAUDE_PLUGIN_ROOT}/skills/skill-library-sync/scripts/cli.js" apply "$OBSIDIAN_VAULT_PATH"
-    node "${CLAUDE_PLUGIN_ROOT}/skills/skill-library-sync/scripts/cli.js" apply "$OBSIDIAN_VAULT_PATH" --write
+    node "${CLAUDE_SKILL_DIR}/scripts/cli.js" apply "$OBSIDIAN_VAULT_PATH"
+    node "${CLAUDE_SKILL_DIR}/scripts/cli.js" apply "$OBSIDIAN_VAULT_PATH" --write
 
 `apply` without `--write` is a preview, but it is not the same preview as
 `diff`: `diff` only classifies notes into buckets, while `apply` in preview
@@ -127,9 +137,9 @@ Preview mode prints:
 - `unchanged` - notes that already match the inventory.
 - `conflicts` - notes the run would refuse to touch, each named on its own
   line (see diff's conflict channel).
-- `warning` - printed only when `library_path` is unconfigured or the
-  configured directory does not exist; `--write` would refuse outright in
-  either case.
+- `warning` - printed only when the configured library directory does not
+  exist; `--write` would refuse outright. An unconfigured `library_path` is not
+  a warning: preview and `--write` both refuse with exit 2.
 
 Only run `--write` after the user has seen Step 2's per-bucket breakdown and
 confirmed.
@@ -196,7 +206,7 @@ its reason, and one line per conflict. This records that a run
 happened and what it touched - it does not classify individual findings by
 severity.
 
-That is narrower than `../../references/findings-file.md`, which specifies
+That is narrower than `references/findings-file.md`, which specifies
 per-finding `F<n>` ids, a `Class A-D` severity, `file_refs`, and frontmatter
 `counts.*` updated on every append. Reconciling the two schemas is open and
 is not this skill's call to make alone - the convention's frontmatter-mutation

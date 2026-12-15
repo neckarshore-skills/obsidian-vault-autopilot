@@ -6,6 +6,10 @@ description: Use when Obsidian vault notes need their `status` and `type` frontm
 
 # Property Classify
 
+**Stay in the vault:** judge every note from the vault alone. Any call that leaves the vault (`gh`, git remote operations, `curl`, web fetch or search, other MCP servers) needs the user's yes to that exact call first; otherwise report the signal as unmeasured. See `references/stay-in-the-vault.md`.
+
+**Own files first:** `references/…` and `scripts/…` in this skill and its references are inside this skill's folder, `${CLAUDE_SKILL_DIR}` (the folder of this SKILL.md). Before the first write of a run, run `bash "${CLAUDE_SKILL_DIR}/scripts/verify-bundle.sh"`. If it does not print `OK`, or the script itself is missing, stop before writing anything and show the user its output: the skill would otherwise write without its parse check and birthtime restore. Its `SKILL_DIR=` line is this folder's absolute path: where a command in a reference says `${CLAUDE_SKILL_DIR}`, write that path.
+
 Assign `status` (lifecycle) and `type` (category) in one pass. Rule-based, no AI, cheap to run.
 
 ## Principle: Core + Nahbereich + Report
@@ -71,8 +75,8 @@ Existing `type` (not `TBD`/`inbox`) + different proposed value = **conflict**, d
 
 Before **every** invocation of this skill — including resumed sessions and re-triggers within the same conversation:
 
-1. **Always (every OS):** Run [`references/clone-preflight.md`](../../references/clone-preflight.md). It detects clone-induced birthtime clusters and emits a WARN before any date-derivation runs. Cross-platform — applies on macOS, Linux, and Windows. WARN-flow only; skill execution continues.
-2. **On Windows additionally:** Follow [`references/windows-preflight.md`](../../references/windows-preflight.md) end-to-end (registry check, trailing-dot folder detection, Windows-aware file-enumeration pattern). The enumeration pattern in Step 6 of that preflight applies to every subsequent file-listing call this skill makes — `Scan` (step 2 below) included. On macOS or Linux, this preflight is a no-op.
+1. **Always (every OS):** Run [`references/clone-preflight.md`](references/clone-preflight.md). It detects clone-induced birthtime clusters and emits a WARN before any date-derivation runs. Cross-platform — applies on macOS, Linux, and Windows. WARN-flow only; skill execution continues.
+2. **On Windows additionally:** Follow [`references/windows-preflight.md`](references/windows-preflight.md) end-to-end (registry check, trailing-dot folder detection, Windows-aware file-enumeration pattern). The enumeration pattern in Step 6 of that preflight applies to every subsequent file-listing call this skill makes — `Scan` (step 2 below) included. On macOS or Linux, this preflight is a no-op.
 
 Run the checks freshly each time. Do not assume a previous turn's pass result still holds — registry state, folder topology, and birthtime clustering can change between invocations and previous results are not authoritative.
 
@@ -92,7 +96,7 @@ Run the checks freshly each time. Do not assume a previous turn's pass result st
 3. **Classify** — apply status hierarchy + type layers. Detect conflicts.
 4. **Preview** — group by action (no change, upgrades, downgrades, conflicts). Wait for confirmation.
 5. **Write** — pre-write, call `references/yaml-sanity.md` again as defense-in-depth (idempotent). Set `status` and `type` via line-by-line YAML edits per `references/yaml-edits.md` only — recipe (b) to replace an existing field value, recipe (c) to add a missing field. Never `str.replace`, never multi-line regex. Preserve all other fields. Casing Nahbereich (`Status` → `status`) is a recipe-(b)-style single-line replacement of the key, value untouched.
-6. **Skill Log** — for each classified file: add `VaultAutopilot` tag and append skill log callout row (see `references/skill-log.md`). YAML tag-list edits and skill-log callout edits MUST follow `references/yaml-edits.md` (recipes d + e).
+6. **Skill Log** — for each classified file: add `VaultAutopilot` tag and append skill log callout row (see `references/skill-log.md`). YAML tag-list edits and skill-log callout edits MUST follow `references/yaml-edits.md` (recipes d + e). **Post-write parse check (mandatory):** before the first write of the run, run `node --version` and stop before writing anything if it fails (see `references/yaml-edits.md` § "Post-write parse check", step 0); keep each note's original content before its first write in this run; after the batch of field and skill-log writes, run `node "${CLAUDE_SKILL_DIR}/scripts/check-frontmatter.js" <every note written>` and handle every note it reports `INVALID` as that section's step 4 says (restore what this run broke, as a Class-A finding; keep and report a note that was invalid before the run) — see `references/yaml-edits.md` § "Post-write parse check".
 7. **Write findings file** — for any non-trivial Findings (Class A/B/C/D as defined in `references/findings-file.md`), append a section to `<VAULT>/_vault-autopilot/findings/<YYYY-MM-DD>-property-classify.md`. Create the folder chain if missing. Never edit prior findings — append-only ledger.
 8. **Report and log** — append to `logs/run-history.md`.
 

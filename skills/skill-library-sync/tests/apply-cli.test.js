@@ -12,7 +12,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { main } = require('../scripts/cli.js');
+const { main, collect } = require('../scripts/cli.js');
 const { renderNote } = require('../scripts/render.js');
 
 function fakeHome({ skillCount = 1 } = {}) {
@@ -78,12 +78,40 @@ test('apply without --write previews and writes nothing', () => {
     'preview mode must not create _vault-autopilot/');
 });
 
-test('apply preview surfaces the library-path warning when the path is unconfigured', () => {
-  const home = fakeHome({ skillCount: 1 });
+// #93: with no library_path, nothing walks the vault root. A note named like a
+// library note but kept elsewhere on purpose must never be read, let alone planned.
+function unconfiguredVaultWithStrayNote() {
   const vault = vaultWith({ libraryPath: '' });
-  const { code, out } = withHome(home, () => captureIO(() => main(['apply', vault])));
+  fs.mkdirSync(path.join(vault, 'Elsewhere'), { recursive: true });
+  fs.writeFileSync(path.join(vault, 'Elsewhere', 'Skill \u2013 stray.md'), '---\ntitle: stray\n---\nKept here on purpose.\n');
+  return vault;
+}
+
+test('apply preview refuses with exit 2 when library_path is unconfigured (#93)', () => {
+  const home = fakeHome({ skillCount: 1 });
+  const vault = unconfiguredVaultWithStrayNote();
+  const { code, out, err } = withHome(home, () => captureIO(() => main(['apply', vault])));
+  assert.strictEqual(code, 2);
+  assert.strictEqual(out, '');
+  assert.match(err, /no library_path is configured/i);
+  assert.match(err, /vault root is never used/i);
+});
+
+test('diff refuses with exit 2 when library_path is unconfigured (#93)', () => {
+  const home = fakeHome({ skillCount: 1 });
+  const vault = unconfiguredVaultWithStrayNote();
+  const { code, out, err } = withHome(home, () => captureIO(() => main(['diff', vault])));
+  assert.strictEqual(code, 2);
+  assert.strictEqual(out, '');
+  assert.match(err, /no library_path is configured/i);
+});
+
+test('scan with library_path unconfigured reads no notes, not even a stray Skill note (#93)', () => {
+  const home = fakeHome({ skillCount: 2 });
+  const vault = unconfiguredVaultWithStrayNote();
+  const { code, out } = withHome(home, () => captureIO(() => main(['scan', vault])));
   assert.strictEqual(code, 0);
-  assert.match(out, /warning: no library_path is configured/i);
+  assert.match(out, /2 skills; no library_path configured, so no notes were read/);
 });
 
 test('apply --write on a fresh vault creates notes and exits 0', () => {
@@ -325,4 +353,13 @@ test('a renamed note is reported once, as renamed -- not also as unchanged', () 
   const ledger = fs.readFileSync(path.join(findingsDir, fs.readdirSync(findingsDir)[0]), 'utf8');
   assert.match(ledger, /^  unchanged: 0$/m);
   assert.match(ledger, /^  renamed: 1$/m);
+});
+
+test('collect with library_path unconfigured never walks the vault (#93)', () => {
+  const home = fakeHome({ skillCount: 1 });
+  const vault = unconfiguredVaultWithStrayNote();
+  const result = withHome(home, () => collect(vault));
+  assert.strictEqual(result.libraryConfigured, false);
+  assert.strictEqual(result.libraryDir, null);
+  assert.deepStrictEqual(result.notes, []);
 });

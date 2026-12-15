@@ -247,11 +247,11 @@ verify them rather than assuming:
 2. **`file.inFolder()` includes sub-folders — but match a top-level folder by its
    full path, not a nested folder by its leaf name.** It returns true for a note
    "in the specified folder or one of its sub-folders." Two verified gotchas:
-   (a) the name must be the real one — if the folder is `099_Archive - Completed…`,
-   then `inFolder("099_Archive")` does NOT match; use the exact name from the scan.
+   (a) the name must be the real one — if the folder is `Archive - Completed projects`,
+   then `inFolder("Archive")` does NOT match; use the exact name from the scan.
    (b) **A deeply-nested folder referenced by its leaf name renders EMPTY.**
    `inFolder("Skill Library")` for a folder actually at
-   `020_Processes …/Library Meta/Skill Library` matched zero notes in testing —
+   `Processes/Library Meta/Skill Library` matched zero notes in testing —
    the whole view came back blank. Two fixes: pass the full path from the vault
    root, or (cleaner when a collection maps to a property) filter by that property
    instead, e.g. `type == "skill"`. This was found the hard way: a base filtered

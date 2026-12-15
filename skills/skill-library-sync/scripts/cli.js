@@ -16,6 +16,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { assertWritable, FrontmatterWriteError } = require('./lib/frontmatter-check.js');
 const { parseNote, isReplaceableZone, NOTES_HEADING } = require('./library.js');
 const { noteTitle, renderNote, renderIndex, carryFrontmatter } = require('./render.js');
 const { buildInventoryWithFolds } = require('./inventory.js');
@@ -172,9 +173,15 @@ function collect(vault, config = loadConfig(vault)) {
   // A manifest problem switches the #123 fold off for one root; said on
   // stderr like every other inventory warning, never swallowed.
   for (const w of warnings) console.error(`warnung: ${w}`);
+  // #93: without a library_path there is no library. path.join(vault, '') would be
+  // the vault root, and readLibrary would walk the whole vault for "Skill – *.md".
+  // So no walk at all: notes stays empty and libraryDir null; diff and apply refuse.
+  if (!config.libraryPath) {
+    return { config, inventory, folded, libraryDir: null, libraryConfigured: false, notes: [] };
+  }
   const libraryDir = path.join(vault, config.libraryPath);
   return {
-    config, inventory, folded, libraryDir,
+    config, inventory, folded, libraryDir, libraryConfigured: true,
     notes: readLibrary(libraryDir, { retiredSubfolder: config.retiredSubfolder }),
   };
 }
@@ -304,18 +311,27 @@ function main(argv) {
         || err instanceof WrongHostError
         || err instanceof LibraryDirectoryMissingError
         || err instanceof IndexMalformedError
-        || err instanceof IndexRowLossError) {
+        || err instanceof IndexRowLossError
+        || err instanceof FrontmatterWriteError) {
         process.stderr.write(`${err.message}\n`);
         return 2;
       }
       throw err;
     }
   }
-  const { config, inventory, folded, notes } = collect(vault);
+  const { config, inventory, folded, notes, libraryConfigured } = collect(vault);
   if (command === 'scan') {
     writeHostLine(config);
+    if (!libraryConfigured) {
+      process.stdout.write(`${inventory.length} skills; no library_path configured, so no notes were read\n`);
+      return 0;
+    }
     process.stdout.write(`${inventory.length} skills, ${notes.length} notes\n`);
     return 0;
+  }
+  if (command === 'diff' && !libraryConfigured) {
+    process.stderr.write(`${new LibraryPathNotConfiguredError().message}\n`);
+    return 2;
   }
   if (command === 'diff') {
     // The same verification the apply path runs. `diff` is the surface a user
@@ -380,10 +396,11 @@ class WrongHostError extends Error {
 
 class LibraryPathNotConfiguredError extends Error {
   constructor() {
-    super('Refusing to write: no library_path is configured '
+    super('Refusing: no library_path is configured '
       + '(skill_library.library_path in _vault-autopilot-config.md is empty '
-      + 'or missing). Without it the scan target defaults to the vault root. '
-      + 'Configure library_path before running apply --write.');
+      + 'or missing), so there is no library to compare against. The vault root '
+      + 'is never used in its place. Set library_path to the folder that holds '
+      + 'your skill notes, then run diff or apply again.');
     this.name = 'LibraryPathNotConfiguredError';
   }
 }
@@ -510,6 +527,7 @@ function verifyRetirements(retired) {
       continue;
     }
     let present;
+    let pathExists;
     try {
       // statSync, not existsSync: existsSync swallows EVERY error and returns
       // false, so a path the filesystem cannot even evaluate would be
@@ -519,6 +537,11 @@ function verifyRetirements(retired) {
       // real error (an invalid path, a permissions failure) reach the catch.
       present = fs.statSync(path.join(expandHome(recorded), 'SKILL.md'),
         { throwIfNoEntry: false }) !== undefined;
+      // #99: a SKILL.md miss has two meanings -- "the skill is gone" and "this
+      // path is not a skill directory" (e.g. an `ort` naming the plugin's skills
+      // container, one level too high). Only a path that is gone entirely proves
+      // the first. If the recorded path still exists, fail closed.
+      pathExists = present || fs.statSync(expandHome(recorded), { throwIfNoEntry: false }) !== undefined;
     } catch {
       // A path the filesystem refuses to evaluate at all is not proof the skill
       // is gone -- it is proof the question could not be asked. Treating the
@@ -530,6 +553,8 @@ function verifyRetirements(retired) {
     }
     if (present) {
       unverified.push({ note, title: note.title, reason: 'skill-still-at-recorded-location' });
+    } else if (pathExists) {
+      unverified.push({ note, title: note.title, reason: 'ort-is-not-a-skill-directory' });
     } else {
       verified.push(note);
     }
@@ -675,6 +700,17 @@ const H1_RE = /^# .+$/m;
 // 0. An EXISTING file with no H1 at all is not a state, it's malformed --
 // this throws rather than silently replacing its frontmatter with the
 // two-key default (C1: fail closed, loudly, instead of destroying user data).
+// Offset just past the closing --- line of a leading frontmatter block, or 0 when the
+// text has none (or it never closes, which the H1 search then reports as malformed).
+function frontmatterEnd(text) {
+  const m = /^\uFEFF?---\r?\n/.exec(text);
+  if (!m) return 0;
+  const close = /^---[ \t]*(\r?\n|$)/m;
+  const tail = text.slice(m[0].length);
+  const c = close.exec(tail);
+  return c ? m[0].length + c.index + c[0].length : 0;
+}
+
 function readIndexParts(indexPath) {
   let text;
   try {
@@ -683,12 +719,16 @@ function readIndexParts(indexPath) {
     if (err.code === 'ENOENT') return { header: DEFAULT_INDEX_HEADER, intro: '\n\n', existingRowCount: 0 };
     throw err;
   }
-  const h1 = H1_RE.exec(text);
+  // Headings are searched only after the frontmatter: a YAML comment inside it ("# ...",
+  // "## ...") is not a heading, and taking it for one would cut the closing fence off.
+  const bodyStart = frontmatterEnd(text);
+  const h1 = H1_RE.exec(text.slice(bodyStart));
   if (!h1) {
     throw new IndexMalformedError(indexPath);
   }
-  const header = text.slice(0, h1.index + h1[0].length);
-  const rest = text.slice(h1.index + h1[0].length);
+  const h1End = bodyStart + h1.index + h1[0].length;
+  const header = text.slice(0, h1End);
+  const rest = text.slice(h1End);
   const h2 = /^## /m.exec(rest);
   const intro = h2 ? rest.slice(0, h2.index) : rest;
   const existingRowCount = (text.match(/^\| \d+ \|/gm) || []).length;
@@ -819,6 +859,9 @@ function applyPlan(vault, options = {}) {
   // reference, a broken installed_plugins.json must not turn the refusal
   // into an inventory error (CodeRabbit on #127). `options.host` is for tests.
   const config = loadConfig(vault);
+  // #93: no library_path, no plan -- in preview as in write mode, so no output is
+  // ever built over the whole vault. Before collect(): nothing is read for it.
+  if (!config.libraryPath) throw new LibraryPathNotConfiguredError();
   const host = options.host || currentHost();
   const hostAllowed = !config.referenceHost || sameHost(config.referenceHost, host);
   if (write && !hostAllowed) throw new WrongHostError(config.referenceHost, host);
@@ -828,25 +871,14 @@ function applyPlan(vault, options = {}) {
   // A caller-supplied inventory (the tests) did not come through the fold.
   const folded = options.inventory ? [] : (collected.folded || []);
 
-  // CRITICAL 3: a missing/empty library_path degrades harmlessly for
-  // read-only scan/diff (path.join(vault, '') is just the vault root, and
-  // nothing is written), but it is not harmless here. Write mode refuses
-  // outright, naming which of the two causes applies. Preview mode still
-  // runs -- diff/scan already behaved this way -- but says so plainly via
-  // `libraryPathWarning` rather than silently scanning the vault root.
+  // CRITICAL 3: an unset library_path refused above (#93). A configured but
+  // missing directory still previews (it reads as an empty library) and says so
+  // via `libraryPathWarning`; write mode refuses it.
   let libraryPathWarning = null;
-  if (!config.libraryPath) {
-    libraryPathWarning = 'no library_path is configured -- the scan target defaults to the vault root.';
-  } else {
-    let isDir = false;
-    try { isDir = fs.statSync(libraryDir).isDirectory(); } catch (err) { if (err.code !== 'ENOENT') throw err; }
-    if (!isDir) libraryPathWarning = `the configured library directory does not exist at ${libraryDir}.`;
-  }
-  if (write && libraryPathWarning) {
-    throw config.libraryPath
-      ? new LibraryDirectoryMissingError(libraryDir)
-      : new LibraryPathNotConfiguredError();
-  }
+  let isDir = false;
+  try { isDir = fs.statSync(libraryDir).isDirectory(); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  if (!isDir) libraryPathWarning = `the configured library directory does not exist at ${libraryDir}.`;
+  if (write && libraryPathWarning) throw new LibraryDirectoryMissingError(libraryDir);
 
   if (inventory.length === 0) throw new EmptyInventoryError();
 
@@ -1047,6 +1079,16 @@ function applyPlan(vault, options = {}) {
       referenceHost: config.referenceHost, host, hostAllowed,
     };
   }
+
+  // Post-write parse check, enforced in code: every note this plan writes must have
+  // parseable frontmatter, checked before the first write so a bad plan writes nothing.
+  const current = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null);
+  for (const r of renames) assertWritable(r.to, current(r.from), r.body);
+  for (const w of writes) assertWritable(w.file, current(w.file), w.body);
+  for (const m of moves) assertWritable(m.to, current(m.from), m.body);
+  // The index keeps its frontmatter and intro verbatim; its rows never touch frontmatter.
+  const indexFile = path.join(libraryDir, INDEX_FILE_NAME);
+  assertWritable(indexFile, current(indexFile), `${indexParts.header}${indexParts.intro}`);
 
   for (const r of renames) {
     fs.mkdirSync(path.dirname(r.to), { recursive: true });

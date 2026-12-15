@@ -7,7 +7,7 @@
 
 filters:
   and:
-    - file.inFolder("001_Inbox - Temporary holding area for new, unprocessed notes")
+    - file.inFolder("Inbox")
     - 'file.ext == "md"'
 
 formulas:

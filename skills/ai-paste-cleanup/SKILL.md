@@ -6,6 +6,10 @@ description: Use when AI-generated or pasted Markdown carries cruft - bold/itali
 
 # AI-Paste Cleanup
 
+**Stay in the vault:** judge every note from the vault alone. Any call that leaves the vault (`gh`, git remote operations, `curl`, web fetch or search, other MCP servers) needs the user's yes to that exact call first; otherwise report the signal as unmeasured. See `references/stay-in-the-vault.md`.
+
+**Own files first:** `references/…` and `scripts/…` in this skill and its references are inside this skill's folder, `${CLAUDE_SKILL_DIR}` (the folder of this SKILL.md). Before the first write of a run, run `bash "${CLAUDE_SKILL_DIR}/scripts/verify-bundle.sh"`. If it does not print `OK`, or the script itself is missing, stop before writing anything and show the user its output: the skill would otherwise write without its parse check and birthtime restore. Its `SKILL_DIR=` line is this folder's absolute path: where a command in a reference says `${CLAUDE_SKILL_DIR}`, write that path.
+
 Apply the proven-safe AI-paste cleanup transforms to a note or folder. Deterministic Node script; always dry-run first; never writes without confirmation.
 
 ## Principle: Core + Nahbereich + Report
@@ -17,11 +21,11 @@ Apply the proven-safe AI-paste cleanup transforms to a note or folder. Determini
 ## How to run
 
 1. **Dry-run (always first):**
-   `node "${CLAUDE_PLUGIN_ROOT}/skills/ai-paste-cleanup/scripts/clean.js" <path>`
+   `node "${CLAUDE_SKILL_DIR}/scripts/clean.js" <path>`
    Show the user the per-rule counts. For a single file, also show a diff: get the cleaned text via `... clean.js <file> --stdout` and present old vs new.
 2. **Human gate:** ask "Apply these changes? (yes/no)". For a folder of more than 10 files, first state: "I will clean N files in <vault>. Confirm?" and wait.
 3. **Write (only after yes):**
-   `node ".../clean.js" <path> --write`
+   `node "${CLAUDE_SKILL_DIR}/scripts/clean.js" <path> --write`
 4. If the script exits non-zero with `ABORTED - Fingerprint guard...` or `... Mass-deletion guard...`, **do not retry blindly**. Report the violation; it means a transform tried to delete unexpected content. Nothing was written.
 
 ## Scope and safety

@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { assertWritable } = require('./lib/frontmatter-check.js');
 const { applyAll } = require('./rules.js');
 
 const SKIP_DIRS = new Set(['_trash', '.obsidian', '.git', 'node_modules']);
@@ -37,6 +38,8 @@ function cleanPath(target, opts = {}) {
 
   let wrote = false;
   if (opts.write) {
+    // Post-write parse check, enforced in code: validate the whole plan before the first write.
+    for (const p of planned) if (p.changed) assertWritable(p.path, p.original, p.text);
     for (const p of planned) if (p.changed) fs.writeFileSync(p.path, p.text, 'utf8');
     wrote = true;
   }

@@ -6,6 +6,10 @@ description: Use when an Obsidian vault has accumulated old, low-value, or obsol
 
 # Note Quality Check
 
+**Stay in the vault:** judge every note from the vault alone. Any call that leaves the vault (`gh`, git remote operations, `curl`, web fetch or search, other MCP servers) needs the user's yes to that exact call first; otherwise report the signal as unmeasured. See `references/stay-in-the-vault.md`.
+
+**Own files first:** `references/…` and `scripts/…` in this skill and its references are inside this skill's folder, `${CLAUDE_SKILL_DIR}` (the folder of this SKILL.md). Before the first write of a run, run `bash "${CLAUDE_SKILL_DIR}/scripts/verify-bundle.sh"`. If it does not print `OK`, or the script itself is missing, stop before writing anything and show the user its output: the skill would otherwise write without its parse check and birthtime restore. Its `SKILL_DIR=` line is this folder's absolute path: where a command in a reference says `${CLAUDE_SKILL_DIR}`, write that path.
+
 Review vault notes by age, content quality, and relevance. Walk the user through decisions in small batches. Conservative — the skill never recommends trashing a note. Only the user decides what goes.
 
 ## Principle: Core + Nahbereich + Report
@@ -91,8 +95,8 @@ Evaluate each note against all five. These inform the suggested action (Keep vs.
 
 Before **every** invocation of this skill — including resumed sessions and re-triggers within the same conversation:
 
-1. **Always (every OS):** Run [`references/clone-preflight.md`](../../references/clone-preflight.md). It detects clone-induced birthtime clusters and emits a WARN before any date-derivation runs. Cross-platform — applies on macOS, Linux, and Windows. WARN-flow only; skill execution continues.
-2. **On Windows additionally:** Follow [`references/windows-preflight.md`](../../references/windows-preflight.md) end-to-end (registry check, trailing-dot folder detection, Windows-aware file-enumeration pattern). The enumeration pattern in Step 6 of that preflight applies to every subsequent file-listing call this skill makes — the scan in Phase 1 included. On macOS or Linux, this preflight is a no-op.
+1. **Always (every OS):** Run [`references/clone-preflight.md`](references/clone-preflight.md). It detects clone-induced birthtime clusters and emits a WARN before any date-derivation runs. Cross-platform — applies on macOS, Linux, and Windows. WARN-flow only; skill execution continues.
+2. **On Windows additionally:** Follow [`references/windows-preflight.md`](references/windows-preflight.md) end-to-end (registry check, trailing-dot folder detection, Windows-aware file-enumeration pattern). The enumeration pattern in Step 6 of that preflight applies to every subsequent file-listing call this skill makes — the scan in Phase 1 included. On macOS or Linux, this preflight is a no-op.
 
 Run the checks freshly each time. Do not assume a previous turn's pass result still holds.
 
@@ -126,26 +130,37 @@ Run the checks freshly each time. Do not assume a previous turn's pass result st
 **Cluster X: "[Name]" (N Notes)**
 Context: [1-line description of what connects these notes]
 
-| # | Note | Type | Lines | Suggested Action |
-|---|------|------|------:|-----------------|
-| 1 | Example Note.md | Brief Draft | 68 | Archive (A) |
-| 2 | Another Note.md | Project Doc | 115 | Keep (K) |
+| # | Note | Type | Lines | Why | Suggested Action |
+|---|------|------|------:|-----|-----------------|
+| 1 | Example Note.md | Brief Draft | 68 | 2 years untouched, no links in or out | Archive (A) |
+| 2 | Another Note.md | Project Doc | 115 | linked from 3 notes | Keep (K) |
 
 **Actions:**
 - **Keep (K)** — stays where it is, optional folder suggestion
 - **Archive (A)** — moves to `099_Archive/[Cluster]/`
 - **Park (P)** — no action now, recorded in the report for later
-- **Trash (T)** — soft-delete to `_trash/` (recoverable)
+- **Trash (T)** — soft-delete to `_trash/` (recoverable); only by note number, and only after the Trash Confirmation Gate below
 
-Examples: `1A 2K` or `all A` or `1-5 A, 6T`
+Examples: `1A 2K` or `all A` or `1-4 A, 5T`
 
 → Your decision?
 ```
 
 11. Show max `batch_size` notes per table (default 5). If a cluster has more, continue with a second table after the user decides.
-12. Wait for user decisions. Accept shorthand (e.g. `1A 2A 3K`) or cluster-wide (e.g. `alle A`).
-13. Execute actions immediately after each round (move files, add trash metadata). Trash metadata fields MUST be written per `references/yaml-edits.md` recipes (b/c) — never `str.replace`, never multi-line regex; see `references/trash-concept.md` for the field set.
-14. **Skill Log** — for each actioned file: add `VaultAutopilot` tag and append skill log callout row (see `references/skill-log.md`). YAML tag-list edits and skill-log callout edits MUST follow `references/yaml-edits.md` (recipes d + e).
+12. Wait for user decisions. Accept shorthand (e.g. `1A 2A 3K`) or cluster-wide (e.g. `alle A`) for Keep, Archive and Park. **A cluster-wide or range Trash is refused** (`all T`, `alle T`, `1-5 T`): answer in one line that Trash is chosen per note, and ask for the note numbers. **A note without a decision** (the answer names `1T 2T` in a table of three) is asked about once, naming the rest; if the next answer leaves it open again, it is recorded as Park.
+12a. **Trash Confirmation Gate.** Before any Trash is executed, show every note the user marked T, one block per note, and ask once for the whole set:
+
+    ```
+    **Trash? (N notes)**
+    1. <vault-relative path> — <lines> lines
+       Why: <the signals from the Why column>
+       > <first 10 non-empty lines of the body, frontmatter left out, each cut at 120 characters>
+    → Trash all N shown, or name the numbers to take back as Park (e.g. `park 2`)?
+    ```
+
+    The excerpt is read from the file at this moment, not from the scan. A note whose body is longer shows `> … (<M> more lines)` after the excerpt. Only the notes confirmed here go to `_trash/`; a note the user takes back is recorded as Park. The table row alone is never enough to trash a note: the user decides on what the note says, not on its name.
+13. Execute actions immediately after each round. **Write before you move:** for every note that moves (Archive or Trash), all writes of this run (trash metadata, the `VaultAutopilot` tag, the skill-log callout row of step 14) happen at the note's original path, then the post-write parse check runs, then the note moves. A note is never written after it reaches `_trash/` or `099_Archive/`. Trash metadata fields MUST be written per `references/yaml-edits.md` recipes (b/c) — never `str.replace`, never multi-line regex; see `references/trash-concept.md` for the field set. **Order for a Trash:** write the trash metadata, run the post-write parse check on that note, and move it to `_trash/` only if the check passes. If it fails, restore the note in place and do not move it (Class-A finding). A note is never left in `_trash/` without its `trash_origin`.
+14. **Skill Log** — for each note this run moved (Archive, Trash), before the move as step 13 says: add `VaultAutopilot` tag and append skill log callout row (see `references/skill-log.md`). YAML tag-list edits and skill-log callout edits MUST follow `references/yaml-edits.md` (recipes d + e). **Post-write parse check (mandatory):** before the first write of the run, run `node --version` and stop before writing anything if it fails (see `references/yaml-edits.md` § "Post-write parse check", step 0); keep each note's original content before its first write in this run; after the batch of field and skill-log writes, run `node "${CLAUDE_SKILL_DIR}/scripts/check-frontmatter.js" <every note written>` and handle every note it reports `INVALID` as that section's step 4 says (restore what this run broke, as a Class-A finding; keep and report a note that was invalid before the run) — see `references/yaml-edits.md` § "Post-write parse check". **Keep and Park write nothing** to the note: no tag, no callout row. They appear only in the report.
 15. Continue to next round or next cluster.
 
 ### Phase 4: Report
@@ -179,6 +194,7 @@ Examples: `1A 2K` or `all A` or `1-5 A, 6T`
 ## Quality Check
 
 - [ ] Every action was chosen by the user (no auto-trash of content notes)
+- [ ] Every Trash went through the Trash Confirmation Gate (path, reason, content excerpt shown; no cluster-wide or range Trash)
 - [ ] No destructive action executed before the preview (Destruction Gate held — detect → preview → confirm → execute)
 - [ ] Nahbereich limited to 0-byte and whitespace-only files; any intentional signal kept the note out (KEEP/DEFER on uncertainty)
 - [ ] Sanity-check called before frontmatter reads; broken-YAML notes excluded from scoring with finding, never scored or trash-suggested

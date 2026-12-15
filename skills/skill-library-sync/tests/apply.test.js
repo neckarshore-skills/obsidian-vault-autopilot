@@ -301,12 +301,15 @@ test('apply --write refuses when the configured library directory does not exist
   );
 });
 
-test('preview mode still runs with no library_path configured, and says so', () => {
+// #93: preview refuses too, so no plan is ever built over the whole vault.
+test('preview mode refuses when no library_path is configured', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sls-apply-nopath-preview-'));
   const vault = path.join(root, 'vault');
   fs.mkdirSync(vault, { recursive: true });
-  const result = applyPlan(vault, { write: false, inventory: [{ name: 'x', herkunft: 'eigen', ort: '/x', plugin: '', description: 'd' }] });
-  assert.match(result.libraryPathWarning || '', /no library_path is configured/i);
+  assert.throws(
+    () => applyPlan(vault, { write: false, inventory: [{ name: 'x', herkunft: 'eigen', ort: '/x', plugin: '', description: 'd' }] }),
+    /no library_path is configured/i,
+  );
 });
 
 // IMPORTANT 1: the shared mass-change ceiling (200) sits above the entire

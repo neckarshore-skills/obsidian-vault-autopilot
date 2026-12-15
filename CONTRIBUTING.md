@@ -28,6 +28,7 @@ Before submitting a skill PR, verify:
 - [ ] No hardcoded vault paths (use `${OBSIDIAN_VAULT_PATH}`)
 - [ ] Output format follows Core + Nahbereich + Report principle
 - [ ] Skill is focused — one job, done well
+- [ ] Shared files edited at the root only, then `node scripts/sync-skill-bundles.js --write` (see `CLAUDE.md`, Plugin Structure)
 
 ## Code of Conduct
 

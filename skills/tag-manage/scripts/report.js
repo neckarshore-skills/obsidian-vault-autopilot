@@ -139,11 +139,11 @@ function renderScanCoverage(excluded) {
   return parts.join('\n');
 }
 
-function renderReport({ scope, date, analysis: a, findings: f, recommendations: recs, healthScore: h, nestRecommendations: nest = [], removalRecommendations: removal = [], excluded = [] }) {
+function renderReport({ scope, date, analysis: a, findings: f, recommendations: recs, healthScore: h, nestRecommendations: nest = [], removalRecommendations: removal = [], excluded = [], runId = null }) {
   const lines = [];
   lines.push(`---\ntitle: 'Tag Analysis Report - ${scope} - ${date}'\ndescription: 'Automated tag audit by Obsidian Vault Autopilot.'\ntype: inbox\nstatus: draft\ncreated: ${date}\ntags:\n  - ${REPORT_MARKER_TAG}\n---\n`);
   lines.push(`# Tag Analysis Report\n`);
-  lines.push(`> [!summary]\n> **Scope:** ${scope}\n> **Analyzed:** ${fmt(a.totalNotes)} notes, ${fmt(a.uniqueTags)} unique tags, ${fmt(a.totalAssignments)} assignments\n> **Coverage:** ${h.coveragePct}% tagged\n> **Recommendations:** ${fmt(recs.length)}\n`);
+  lines.push(`> [!summary]\n> **Scope:** ${scope}\n> **Analyzed:** ${fmt(a.totalNotes)} notes, ${fmt(a.uniqueTags)} unique tags, ${fmt(a.totalAssignments)} assignments\n> **Coverage:** ${h.coveragePct}% tagged\n> **Recommendations:** ${fmt(recs.length)}\n${runId ? `> **Run:** \`${runId}\` (pass \`--run ${runId}\` to plan/apply; IDs in this report select only this run's recommendations)\n` : ''}`);
   lines.push(`## Key Metrics\n\n` + table(['Metric', 'Value'], [
     ['Total notes', fmt(a.totalNotes)], ['Tagged', fmt(a.taggedNotes)], ['Untagged', fmt(a.untaggedNotes)],
     ['Unique tags', fmt(a.uniqueTags)], ['Avg tags/note', a.avgTagsPerNote], ['Max depth', a.maxDepth], ['Singletons', fmt(a.singletons.length)],
