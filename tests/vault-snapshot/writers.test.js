@@ -124,3 +124,13 @@ test('tag-organize induce takes a snapshot before its first file', (t) => {
   assert.strictEqual(snaps().length, 1);
   assert.ok(!fs.existsSync(path.join(snaps()[0].path, '.tag-organize-clusters.json')));
 });
+
+test('two separate runs in one process each get the state before them', (t) => {
+  const { vault, note, snaps } = setup(t);
+  writers['ai-paste-cleanup'](vault, true);
+  const second = '---\ntags:\n  - oldtag\n---\nSecond\u200b text\n';
+  fs.writeFileSync(note, second);
+  writers['ai-paste-cleanup'](vault, true);
+  assert.notStrictEqual(fs.readFileSync(note, 'utf8'), second);
+  assert.strictEqual(fs.readFileSync(path.join(snaps()[0].path, 'n.md'), 'utf8'), second);
+});

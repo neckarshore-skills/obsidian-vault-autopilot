@@ -1,6 +1,7 @@
 'use strict';
 // Writers snapshot the vault first; keep the tests' snapshots out of the real store.
 process.env.OVA_SNAPSHOT_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'ova-snapstore-'));
+{ const store = process.env.OVA_SNAPSHOT_DIR; process.on('exit', () => require('node:fs').rmSync(store, { recursive: true, force: true })); }
 // Stage 1 (audit + plan, read-only) and Stage 2 (apply, write) at the fs layer.
 // tmp-vault integration in the ai-paste-cleanup clean.test.js style.
 const { test } = require('node:test');

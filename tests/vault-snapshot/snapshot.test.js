@@ -228,3 +228,60 @@ test('the Node copy path (Linux, Windows) saves content, modification time, link
   assert.ok(fs.existsSync(path.join(s.path, 'Empty folder')));
   assert.strictEqual(s.files, 6); // links are not counted
 });
+
+test('a snapshot whose bytes changed at the same size is not reused', (t) => {
+  const { take } = setup(t);
+  const a = take();
+  fs.writeFileSync(path.join(a.path, 'Projects/b.md'), 'X\n');
+  const b = take();
+  assert.strictEqual(b.reused, false);
+  assert.strictEqual(fs.readFileSync(path.join(b.path, 'Projects/b.md'), 'utf8'), 'b\n');
+});
+
+test('a change in a hidden note counts, also when it is the only file', (t) => {
+  const { base, store, put, take } = setup(t);
+  put('.draft.md', 'one');
+  take();
+  put('.draft.md', 'two');
+  assert.strictEqual(take().reused, false);
+  const dir = path.join(base, 'plain');
+  fs.mkdirSync(dir);
+  const one = () => takeSnapshot(dir, { only: '.d.md', storeDir: store, skill: 'test' });
+  fs.writeFileSync(path.join(dir, '.d.md'), 'one');
+  one();
+  fs.writeFileSync(path.join(dir, '.d.md'), 'two');
+  assert.strictEqual(fs.readFileSync(path.join(one().path, '.d.md'), 'utf8'), 'two');
+});
+
+test('a note that appears during the copy is in the snapshot; a vault that never rests stops the run', (t) => {
+  const { vault, store, put, take } = setup(t);
+  let once = true;
+  const s = take({ afterCopy: () => { if (once) { once = false; put('late.md', 'late'); } } });
+  assert.strictEqual(fs.readFileSync(path.join(s.path, 'late.md'), 'utf8'), 'late');
+  const had = listSnapshots(vault, store).length;
+  let n = 0;
+  put('Projects/b.md', 'changed'); // otherwise the last snapshot is reused and nothing is copied
+  assert.throws(() => take({ afterCopy: () => put(`n${n++}.md`, 'n') || true }), /keeps changing/);
+  assert.strictEqual(listSnapshots(vault, store).length, had);
+});
+
+test('a half copy left by a killed run goes after a day; a fresh one stays', (t) => {
+  const { put, take } = setup(t);
+  const dir = path.dirname(path.dirname(take().path));
+  const name = (ms) => `.partial-${new Date(ms).toISOString().replace(/[-:.]/g, '')}-abcdef`;
+  const old = path.join(dir, name(Date.now() - 2 * 86400000));
+  const fresh = path.join(dir, name(Date.now() - 60000));
+  for (const d of [old, fresh]) { fs.mkdirSync(path.join(d, 'vault'), { recursive: true }); }
+  put('Projects/b.md', 'changed');
+  take();
+  assert.ok(!fs.existsSync(old));
+  assert.ok(fs.existsSync(fresh));
+});
+
+test('without fs.statfsSync (Node before 18.15) the copy is still taken', (t) => {
+  const { take } = setup(t);
+  const real = fs.statfsSync;
+  fs.statfsSync = undefined;
+  t.after(() => { fs.statfsSync = real; });
+  assert.ok(fs.existsSync(take({ clone: false }).path));
+});

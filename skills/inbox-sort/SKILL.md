@@ -56,7 +56,7 @@ Run the checks freshly each time. Do not assume a previous turn's pass result st
 
 1. **Discover vault** — resolve `${OBSIDIAN_VAULT_PATH}`. If unset, ask the user.
 2. **Find inbox** — scan top-level folders for one containing "inbox" (case-insensitive). If ambiguous, ask.
-3. **Ensure buckets exist** — **Take the snapshot first (see "Snapshot before writing"): this step writes.** Create `_Work`, `_Personal`, `_Edge Cases`, `WebCaptures & Social`, and `_Attachments` inside the inbox if they do not exist.
+3. **Ensure buckets exist** — **This step can write before the preview: take the snapshot right before its first write (see "Snapshot before writing"), none if all buckets exist.** Create `_Work`, `_Personal`, `_Edge Cases`, `WebCaptures & Social`, and `_Attachments` inside the inbox if they do not exist.
 4. **List inbox root files** — all files directly in the inbox root, not in subfolders. Separate into markdown (`.md`) and non-markdown files.
 5. **Apply cooldown** — skip notes created less than `cooldown_days` ago (grace period for active work). The date source is YAML `created`, but corruption-tolerant in this exact order:
    - **5a. Repair corrupted quoted-key variants first (Nahbereich, sanity-check).** Call `references/yaml-sanity.md`. Verdict-routing per `references/yaml-sanity.md` § "Per-skill policy":

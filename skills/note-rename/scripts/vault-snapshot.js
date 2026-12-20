@@ -26,6 +26,7 @@ const { spawnSync } = require('node:child_process');
 const KEEP_NEWEST = 10;
 const KEEP_DAYS = 7;
 const DAY_MS = 86400000;
+const COPY_TRIES = 3;
 const SKIP_TOP = new Set(['.git', 'node_modules']);
 const TEXT = /\.(md|markdown|txt|canvas|base|json|csv)$/i;
 const NAME = /^\d{8}T\d{9}Z-[0-9a-f]{6}$/;
@@ -113,13 +114,17 @@ function scan(root, tops) {
   return { seen, bytes, files };
 }
 
-// Dot entries at the top (.obsidian, .trash, .DS_Store) are copied but do not count as a
-// change: Obsidian rewrites its workspace file all the time. ctime is in, because a write that
+// Copied, but not counted as a change: Obsidian rewrites its workspace file all the time.
+function isNoise(rel) {
+  return rel === '.obsidian' || rel.startsWith(`.obsidian${path.sep}`) || path.basename(rel) === '.DS_Store';
+}
+
+// Two scans with the same signature show the same vault. ctime is in, because a write that
 // puts the old modification time back changes neither size nor mtime.
 function signature(s) {
   const h = crypto.createHash('sha256');
   for (const rel of [...s.seen.keys()].sort()) {
-    if (rel.startsWith('.')) continue;
+    if (isNoise(rel)) continue;
     const e = s.seen.get(rel);
     h.update(e.kind === 'dir' ? `${rel}\0dir\n` : `${rel}\0${e.kind}\0${e.size}\0${e.id}\n`);
   }
@@ -168,11 +173,11 @@ function sameBytes(a, b) {
 }
 
 // The first few differences between the vault as scanned and the copy; empty means verified.
-function differences(root, src, dest, tops) {
+function differences(root, src, dest, tops, { noise = true } = {}) {
   const bad = [];
   const copy = scan(dest, tops.filter((t) => fs.existsSync(path.join(dest, t)) || isLink(path.join(dest, t))));
   for (const [rel, e] of src.seen) {
-    if (e.kind === 'other') continue;
+    if (e.kind === 'other' || (!noise && isNoise(rel))) continue;
     const c = copy.seen.get(rel);
     const same = c && c.kind === e.kind && c.size === e.size
       && (e.kind !== 'file' || !TEXT.test(rel) || sameBytes(path.join(root, rel), path.join(dest, rel)));
@@ -205,14 +210,17 @@ function listSnapshots(vault, storeDir) {
   return readSnapshots(vaultDir(realVault(vault), null, realish(storeDir || defaultStore())));
 }
 
-function intact(snap) {
-  try {
-    const s = scan(snap.path, fs.readdirSync(snap.path));
-    return s.files === snap.files && s.bytes === snap.bytes;
-  } catch { return false; }
+function stamp(ms) {
+  return new Date(ms).toISOString().replace(/[-:.]/g, '');
 }
 
 function prune(dir, now, warnings) {
+  // A run killed during the copy leaves its half copy behind. A day old, it is no running one.
+  for (const n of fs.readdirSync(dir)) {
+    if (n.startsWith('.partial-') && NAME.test(n.slice(9)) && n.slice(9) < stamp(now - DAY_MS)) {
+      try { fs.rmSync(path.join(dir, n), { recursive: true, force: true }); } catch (e) { warnings.push(`unfinished copy ${path.join(dir, n)} could not be removed: ${e.message}`); }
+    }
+  }
   readSnapshots(dir).slice(KEEP_NEWEST).forEach((s) => {
     if (now - Date.parse(s.taken) < KEEP_DAYS * DAY_MS) return;
     try { fs.rmSync(s.dir, { recursive: true, force: true }); } catch (e) { warnings.push(`old snapshot ${s.dir} could not be removed: ${e.message}`); }
@@ -234,12 +242,12 @@ function takeSnapshot(vault, opts = {}) {
       throw new SnapshotError(`the snapshot folder ${store} and the vault ${root} overlap; set OVA_SNAPSHOT_DIR to a folder outside the vault`);
     }
     const dir = vaultDir(root, only, store);
-    const tops = topEntries(root, only);
+    let tops = topEntries(root, only);
     let src = scan(root, tops);
     const symlinks = [...src.seen].filter(([, e]) => e.kind === 'link').map(([rel]) => rel);
 
     const last = readSnapshots(dir)[0];
-    if (last && last.signature === signature(src) && intact(last)) {
+    if (last && last.signature === signature(src) && differences(root, src, last.path, tops, { noise: false }).length === 0) {
       return { path: last.path, reused: true, files: last.files, bytes: last.bytes, taken: last.taken, symlinks, warnings, ms: Date.now() - started };
     }
 
@@ -252,27 +260,34 @@ function takeSnapshot(vault, opts = {}) {
 
     const clone = opts.clone !== undefined ? opts.clone
       : platform === 'darwin' && fs.statSync(root).dev === fs.statSync(dir).dev;
-    if (!clone) {
+    // fs.statfsSync came with Node 18.15. Without it a full disk still fails the copy itself.
+    if (!clone && (opts.freeBytes !== undefined || typeof fs.statfsSync === 'function')) {
       const free = opts.freeBytes !== undefined ? opts.freeBytes : (({ bavail, bsize }) => bavail * bsize)(fs.statfsSync(dir));
       if (free < src.bytes * 1.1) {
         throw new SnapshotError(`not enough disk space in ${dir}: ${mb(src.bytes)} needed, ${mb(free)} free. Old snapshots there can be deleted, or set OVA_SNAPSHOT_DIR to another disk`);
       }
     }
 
-    const name = `${now.toISOString().replace(/[-:.]/g, '')}-${crypto.randomBytes(3).toString('hex')}`;
+    const name = `${stamp(now.getTime())}-${crypto.randomBytes(3).toString('hex')}`;
     partial = path.join(dir, `.partial-${name}`);
     const dest = path.join(partial, 'vault');
-    // Obsidian may save a note during the copy. One more try settles that; a second
-    // difference is a real one.
+    // Obsidian or a sync may write during the copy. Then the copy shows a state the vault never
+    // had, so it is taken again from a fresh inventory.
     for (let attempt = 1; ; attempt += 1) {
       fs.mkdirSync(dest, { recursive: true });
       copyEntries(root, tops, dest, platform);
       if (opts.afterCopy) opts.afterCopy(dest);
       const bad = differences(root, src, dest, tops);
-      if (bad.length === 0) break;
-      if (attempt === 2) throw new SnapshotError(`the copy does not match the vault (${bad.join(', ')})`);
+      const topsNow = topEntries(root, only);
+      const srcNow = scan(root, topsNow);
+      const still = signature(srcNow) === signature(src);
+      if (bad.length === 0 && still) break;
+      if (attempt === COPY_TRIES) {
+        throw new SnapshotError(bad.length ? `the copy does not match the vault (${bad.join(', ')})`
+          : 'the vault keeps changing during the copy; wait for Obsidian or the sync to finish');
+      }
       fs.rmSync(partial, { recursive: true, force: true });
-      src = scan(root, tops);
+      tops = topsNow; src = srcNow;
     }
     const copied = scan(dest, fs.readdirSync(dest));
     fs.writeFileSync(path.join(partial, 'manifest.json'), `${JSON.stringify({
@@ -291,18 +306,12 @@ function takeSnapshot(vault, opts = {}) {
   }
 }
 
-// For the Node writers: call right before the first write. Throws SnapshotError. One snapshot
-// per process and scope: the report an apply writes after its changes needs no second one.
-const takenHere = new Map();
+// For the Node writers: call right before the first write. Throws SnapshotError.
 function snapshotBeforeWrite(target, skill) {
   const { root, only } = resolveScope(target);
-  const key = `${root}\0${only || ''}`;
-  if (!takenHere.has(key)) {
-    const s = takeSnapshot(root, { skill, only });
-    process.stderr.write(`${describe(s)}\n`);
-    takenHere.set(key, s);
-  }
-  return takenHere.get(key);
+  const s = takeSnapshot(root, { skill, only });
+  process.stderr.write(`${describe(s)}\n`);
+  return s;
 }
 
 function mb(bytes) {

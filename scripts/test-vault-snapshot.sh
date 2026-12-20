@@ -21,7 +21,7 @@ for f in skills/*/SKILL.md; do
 done
 # Pinned: the skills whose workflow writes before the preview, with the reminder in that step.
 for s in inbox-sort note-rename property-enrich; do
-  grep -qF 'Take the snapshot first (see "Snapshot before writing"): this step writes.' "skills/$s/SKILL.md" \
+  grep -qF 'take the snapshot right before its first write (see "Snapshot before writing")' "skills/$s/SKILL.md" \
     || { echo "FAIL: $s lost the snapshot reminder in its first writing step"; fail=1; }
 done
 # Floor: an empty or shrunken loop must not pass (11 skills on 2026-12-20).

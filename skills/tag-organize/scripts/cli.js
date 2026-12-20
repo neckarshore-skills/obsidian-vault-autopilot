@@ -221,7 +221,7 @@ function newRunId() {
   return `${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}-${crypto.randomBytes(3).toString('hex')}`;
 }
 
-function runAudit(dir, { date, fileStamp = '', defaultsPath, configText, reportDirAbs, nameSuffix = '', runId = newRunId() }) {
+function runAudit(dir, { date, fileStamp = '', defaultsPath, configText, reportDirAbs, nameSuffix = '', runId = newRunId(), sameRun = false }) {
   const dict = loadConfig({ defaultsPath, configText });
   const tagOpts = { body: dict.bodyTags !== 'report' };
   // Walk once: scanned files + the _-folders the scan skips (#236 blindspot).
@@ -259,7 +259,8 @@ function runAudit(dir, { date, fileStamp = '', defaultsPath, configText, reportD
     recommendations, nestRecommendations, removalRecommendations, healthScore: { conformityPct, coveragePct, singletonRatioPct }, excluded, runId });
   let reportPath = null;
   if (reportDirAbs) {
-    snapshotBeforeWrite(dir, SKILL);
+    // sameRun: the apply before this report took the snapshot; another would hold its changes.
+    if (!sameRun) snapshotBeforeWrite(dir, SKILL);
     fs.mkdirSync(reportDirAbs, { recursive: true });
     reportPath = writeUniqueReport(reportDirAbs, `${date}${fileStamp ? ' ' + fileStamp : ''} Tag Analysis Report - Vault-wide${nameSuffix}`, report);
     fs.writeFileSync(path.join(reportDirAbs, `.tag-manage-recommendations.json`), JSON.stringify(recommendations, null, 2), 'utf8');
@@ -521,7 +522,7 @@ if (require.main === module) {
       printPlan(res, write ? 'apply (WROTE)' : 'plan (dry-run, nothing written)');
       // After a successful --write apply, emit an after-changes report if --report-dir is set.
       if (write && res.wrote && reportDirAbs) {
-        const afterOut = runAudit(target, { date, fileStamp, defaultsPath, configText, reportDirAbs, nameSuffix: ' - after changes' });
+        const afterOut = runAudit(target, { date, fileStamp, defaultsPath, configText, reportDirAbs, nameSuffix: ' - after changes', sameRun: res.changedCount > 0 });
         if (afterOut.reportPath) console.error(`After-changes report written to ${afterOut.reportPath}`);
       }
       process.exit(0);

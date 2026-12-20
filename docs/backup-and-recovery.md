@@ -53,9 +53,9 @@ Before its first write, every skill copies the whole vault to a folder outside i
 | 4 | Disk space | On a Mac with APFS the copy shares its space with the vault (measured: about 10 MB for a 1 GB vault with 10,200 files). Elsewhere each snapshot takes the full size of the vault. |
 | 5 | How long it stays | The ten newest, and everything younger than seven days. Older ones are deleted when a new one is taken. |
 | 6 | Privacy | The folder is readable only by your user. It holds full copies of your notes, so a note you delete from the vault can stay there until its snapshot expires; delete the folder to remove it at once. |
-| 7 | Time Machine | The folder is marked as excluded, because Time Machine would store every snapshot in full. |
+| 7 | Time Machine | The run that creates the folder marks it as excluded, because Time Machine would store every snapshot in full; if that fails, the run says so. A folder you made yourself for `OVA_SNAPSHOT_DIR` is not marked. Check with `tmutil isexcluded "<folder>"`, set with `tmutil addexclusion "<folder>"`. |
 
-To bring notes back, close Obsidian and copy them from the snapshot into the vault (macOS: `ditto`, which keeps the dates). To see what changed since the snapshot:
+To bring notes back, close Obsidian and copy them from the snapshot into the vault (macOS: `ditto`, which keeps the dates). Copying back does not undo a move: a renamed or moved note then exists under both paths, and files the run created stay. So list first what changed since the snapshot, and after a look at each one remove the paths marked `Only in` your vault that the run created:
 
 ```bash
 diff -rq "<snapshot path>" "/path/to/your/vault"
