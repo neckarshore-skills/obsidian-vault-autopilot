@@ -259,6 +259,7 @@ function runAudit(dir, { date, fileStamp = '', defaultsPath, configText, reportD
     recommendations, nestRecommendations, removalRecommendations, healthScore: { conformityPct, coveragePct, singletonRatioPct }, excluded, runId });
   let reportPath = null;
   if (reportDirAbs) {
+    snapshotBeforeWrite(dir, SKILL);
     fs.mkdirSync(reportDirAbs, { recursive: true });
     reportPath = writeUniqueReport(reportDirAbs, `${date}${fileStamp ? ' ' + fileStamp : ''} Tag Analysis Report - Vault-wide${nameSuffix}`, report);
     fs.writeFileSync(path.join(reportDirAbs, `.tag-manage-recommendations.json`), JSON.stringify(recommendations, null, 2), 'utf8');
@@ -407,6 +408,7 @@ function runInduce(dir, { reportDirAbs, date, fileStamp = '', scope = 'Vault-wid
   // brands keeps internal-camelCase brand names whole (LinkedIn, not Linked) for parent naming.
   const clusters = clusterByName(inventory, { brands }).map((c) => ({ ...c, ...scoreCluster(c, { declaredParents }) }));
   const outDir = reportDirAbs || dir;
+  snapshotBeforeWrite(dir, SKILL);
   fs.mkdirSync(outDir, { recursive: true }); // ensure the report home exists before any write
   const outPath = path.join(outDir, '.tag-organize-clusters.json');
   fs.writeFileSync(outPath, JSON.stringify(clusters, null, 2), 'utf8');

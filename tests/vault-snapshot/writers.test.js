@@ -84,3 +84,43 @@ test('skill-library-sync: a run that removes a note keeps it in the snapshot; no
   assert.ok(!fs.existsSync(gone), 'the run removed nothing, the test proves nothing');
   assert.strictEqual(fs.readFileSync(path.join(snaps()[0].path, 'Lib', path.basename(gone)), 'utf8'), body);
 });
+
+test('tag-manage set-report-dir: creating the config note takes a snapshot too', (t) => {
+  const { vault, snaps, blockStore } = setup(t);
+  const { setReportDir } = require(path.join(SKILLS, 'tag-manage/scripts/report-home.js'));
+  const store = process.env.OVA_SNAPSHOT_DIR;
+  blockStore();
+  assert.throws(() => setReportDir(vault, 'Reports'), /snapshot/i);
+  assert.deepStrictEqual(fs.readdirSync(vault).sort(), ['.obsidian', 'n.md']);
+  process.env.OVA_SNAPSHOT_DIR = store;
+  setReportDir(vault, 'Reports');
+  assert.strictEqual(snaps().length, 1);
+});
+
+test('tag-manage CLI: an audit that writes a report takes one; apply plus its after-report takes one, not two', (t) => {
+  const { vault, snaps, blockStore, original } = setup(t);
+  const { spawnSync } = require('node:child_process');
+  const cli = (...a) => spawnSync(process.execPath, [path.join(SKILLS, 'tag-manage/scripts/cli.js'), ...a], { encoding: 'utf8' });
+  const store = process.env.OVA_SNAPSHOT_DIR;
+  blockStore();
+  assert.strictEqual(cli('audit', vault, '--report-dir', path.join(vault, 'Reports')).status, 2);
+  assert.ok(!fs.existsSync(path.join(vault, 'Reports')));
+  process.env.OVA_SNAPSHOT_DIR = store;
+  const audit = cli('audit', vault, '--report-dir', path.join(vault, 'Reports'));
+  assert.strictEqual(audit.status, 0, audit.stderr);
+  assert.strictEqual(snaps().length, 1);
+  const ops = path.join(path.dirname(vault), 'ops.json');
+  fs.writeFileSync(ops, JSON.stringify([{ type: 'rename', from: 'oldtag', to: 'NewTag' }]));
+  const apply = cli('apply', vault, '--ops', ops, '--report-dir', path.join(vault, 'Reports'), '--write');
+  assert.strictEqual(apply.status, 0, apply.stderr);
+  assert.match(apply.stderr, /After-changes report/);
+  assert.strictEqual(snaps().length, 2);
+  assert.strictEqual(fs.readFileSync(path.join(snaps()[0].path, 'n.md'), 'utf8'), original);
+});
+
+test('tag-organize induce takes a snapshot before its first file', (t) => {
+  const { vault, snaps } = setup(t);
+  require(path.join(SKILLS, 'tag-organize/scripts/cli.js')).runInduce(vault, { date: '2026-12-20' });
+  assert.strictEqual(snaps().length, 1);
+  assert.ok(!fs.existsSync(path.join(snaps()[0].path, '.tag-organize-clusters.json')));
+});

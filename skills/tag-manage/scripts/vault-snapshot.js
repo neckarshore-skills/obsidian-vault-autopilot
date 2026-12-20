@@ -291,12 +291,18 @@ function takeSnapshot(vault, opts = {}) {
   }
 }
 
-// For the Node writers: call right before the first write. Throws SnapshotError.
+// For the Node writers: call right before the first write. Throws SnapshotError. One snapshot
+// per process and scope: the report an apply writes after its changes needs no second one.
+const takenHere = new Map();
 function snapshotBeforeWrite(target, skill) {
   const { root, only } = resolveScope(target);
-  const s = takeSnapshot(root, { skill, only });
-  process.stderr.write(`${describe(s)}\n`);
-  return s;
+  const key = `${root}\0${only || ''}`;
+  if (!takenHere.has(key)) {
+    const s = takeSnapshot(root, { skill, only });
+    process.stderr.write(`${describe(s)}\n`);
+    takenHere.set(key, s);
+  }
+  return takenHere.get(key);
 }
 
 function mb(bytes) {

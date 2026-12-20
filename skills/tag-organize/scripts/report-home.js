@@ -8,6 +8,9 @@ const { extractJsonFence } = require('./config.js');
 const { upsertHierarchyCluster } = require('./hierarchy.js');
 const { snapshotBeforeWrite } = require('./vault-snapshot.js');
 
+// tag-manage, or tag-organize in its generated copy.
+const SKILL = path.basename(path.dirname(__dirname));
+
 const SKIP = (name) => name.startsWith('.') || name.startsWith('_') || name === 'node_modules';
 const ADMIN_RE = /(^|[^a-z])(meta|system|admin)([^a-z]|$)/i;
 const isTagMgmtName = (n) => /tag/i.test(n) && /manage|management/i.test(n);
@@ -107,13 +110,14 @@ function updateConfigNote(vault, mutate, createTemplate) {
     const updated = parseable
       ? text.replace(/```json\s*\n[\s\S]*?\n```/, () => fence)  // function repl: no $-substitution
       : `${text.replace(/\s*$/, '')}\n\n${fence}\n`;
-    snapshotBeforeWrite(vault, path.basename(path.dirname(__dirname))); // the note is the user's
+    snapshotBeforeWrite(vault, SKILL);
     fs.writeFileSync(full, updated, 'utf8');
     return { configPath: full, created: false };
   }
   const cfg = {};
   mutate(cfg);
   const full = path.join(vault, 'Tag Manage Config.md');
+  snapshotBeforeWrite(vault, SKILL);
   fs.writeFileSync(full, createTemplate(cfg), 'utf8');
   return { configPath: full, created: true };
 }
