@@ -187,6 +187,11 @@ function differences(root, src, dest, tops, { noise = true } = {}) {
   return bad;
 }
 
+// For reuse: an old snapshot that cannot be read is a damaged one, and a new one is taken.
+function stillGood(root, src, dest, tops) {
+  try { return differences(root, src, dest, tops, { noise: false }).length === 0; } catch { return false; }
+}
+
 function isLink(p) {
   try { return fs.lstatSync(p).isSymbolicLink(); } catch { return false; }
 }
@@ -247,7 +252,7 @@ function takeSnapshot(vault, opts = {}) {
     const symlinks = [...src.seen].filter(([, e]) => e.kind === 'link').map(([rel]) => rel);
 
     const last = readSnapshots(dir)[0];
-    if (last && last.signature === signature(src) && differences(root, src, last.path, tops, { noise: false }).length === 0) {
+    if (last && last.signature === signature(src) && stillGood(root, src, last.path, tops)) {
       return { path: last.path, reused: true, files: last.files, bytes: last.bytes, taken: last.taken, symlinks, warnings, ms: Date.now() - started };
     }
 

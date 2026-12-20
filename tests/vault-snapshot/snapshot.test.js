@@ -285,3 +285,13 @@ test('without fs.statfsSync (Node before 18.15) the copy is still taken', (t) =>
   t.after(() => { fs.statfsSync = real; });
   assert.ok(fs.existsSync(take({ clone: false }).path));
 });
+
+test('an unreadable old snapshot does not stop the run, a new one is taken', { skip: !POSIX || process.getuid() === 0 }, (t) => {
+  const { take } = setup(t);
+  const a = take();
+  fs.chmodSync(path.join(a.path, 'Projects/b.md'), 0o000);
+  const b = take();
+  assert.strictEqual(b.reused, false);
+  fs.chmodSync(path.join(b.path, 'Projects'), 0o000);
+  assert.strictEqual(take().reused, false);
+});
