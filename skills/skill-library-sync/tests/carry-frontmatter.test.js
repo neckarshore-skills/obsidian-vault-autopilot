@@ -1,4 +1,6 @@
 'use strict';
+// Writers snapshot the vault first; keep the tests' snapshots out of the real store.
+process.env.OVA_SNAPSHOT_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'ova-snapstore-'));
 // Issue #91: renderNote wrote the frontmatter as a fixed list, so a relocate or
 // a rename replaced the whole block above `## Notizen` -- any key the user had
 // added, and any tag beyond the two generated ones, was gone with no conflict,

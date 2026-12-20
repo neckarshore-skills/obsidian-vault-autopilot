@@ -1,4 +1,6 @@
 'use strict';
+// Writers snapshot the vault first; keep the tests' snapshots out of the real store.
+process.env.OVA_SNAPSHOT_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'ova-snapstore-'));
 // Issue #126: the inventory is the running machine's. A library applied from
 // one Mac and synced to another is rebuilt in that Mac's picture by a single
 // confirmed --write there (measured 2026-11-29 on the M5: 26 create, 48 retire,

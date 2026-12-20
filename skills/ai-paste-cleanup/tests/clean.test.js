@@ -1,4 +1,6 @@
 'use strict';
+// Writers snapshot the vault first; keep the tests' snapshots out of the real store.
+process.env.OVA_SNAPSHOT_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'ova-snapstore-'));
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

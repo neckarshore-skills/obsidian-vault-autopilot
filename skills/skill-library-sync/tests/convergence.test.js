@@ -1,4 +1,6 @@
 'use strict';
+// Writers snapshot the vault first; keep the tests' snapshots out of the real store.
+process.env.OVA_SNAPSHOT_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'ova-snapstore-'));
 // convergence.test.js -- apply --write is idempotent.
 //
 // The property: a second `apply --write` over a library the first run just

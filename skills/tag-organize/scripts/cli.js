@@ -22,6 +22,10 @@ const { renderReport, renderProposal, REPORT_MARKER_TAG } = require('./report.js
 const { loadConfig, extractJsonFence } = require('./config.js');
 const { suggestReportDir, setReportDir, setHierarchy, resolveConfigReportDir } = require('./report-home.js');
 const { validateRecs } = require('./validate.js');
+const { snapshotBeforeWrite } = require('./vault-snapshot.js');
+
+// tag-manage, or tag-organize in its generated copy.
+const SKILL = path.basename(path.dirname(__dirname));
 
 // Default mass-change ceiling: a single op touching more notes than this aborts.
 const DEFAULT_MASS_CHANGE_THRESHOLD = 50;
@@ -148,6 +152,7 @@ function applyToVault(dir, ops, opts = {}) {
     // Post-write parse check, enforced in code: validate every planned note before the
     // first write, so a batch that would break a frontmatter writes nothing.
     for (const p of planned) if (p.changed) assertWritable(p.path, p.before, p.after);
+    if (changedCount > 0) snapshotBeforeWrite(dir, SKILL); // throws: no snapshot, no write
     for (const p of planned) if (p.changed) fs.writeFileSync(p.path, p.after, 'utf8');
     wrote = true;
   }

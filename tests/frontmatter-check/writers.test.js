@@ -1,4 +1,6 @@
 'use strict';
+// Writers snapshot the vault first; keep the tests' snapshots out of the real store.
+process.env.OVA_SNAPSHOT_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'ova-snapstore-'));
 // The in-code guard in OVA's own Node writers: a plan that would break a parseable note's
 // frontmatter writes nothing; a note that was already invalid stays the user's.
 const test = require('node:test');

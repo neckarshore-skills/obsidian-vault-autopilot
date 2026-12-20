@@ -1,4 +1,6 @@
 'use strict';
+// Writers snapshot the vault first; keep the tests' snapshots out of the real store.
+process.env.OVA_SNAPSHOT_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'ova-snapstore-'));
 // #129: recommendation IDs are positional within ONE audit. The sidecars have fixed names
 // and every audit overwrites them, while older reports stay on disk. So IDs read from an
 // older report could select different operations from a newer sidecar. Every audit now

@@ -6,7 +6,7 @@
 
 **Organization:** Neckarshore AI
 **License:** MIT
-**Status:** Public (v0.6.0)
+**Status:** Public (v0.7.0)
 
 ## Plugin Structure
 
@@ -25,6 +25,7 @@ scripts/
   skill-bundle.json        <- Which shared files each skill needs at run time
   sync-skill-bundles.js    <- --write copies them into the skill folders, --check is the CI drift gate
   verify-bundle.sh         <- Each skill runs its copy before the first write; stops if a file is missing
+  vault-snapshot.js        <- Copies the vault outside itself before a run writes; no checked copy, no write. Node writers call snapshotBeforeWrite() in code
   check-frontmatter.js     <- Post-write parse check CLI (Node built-ins only)
   lib/frontmatter-check.js <- Checker, quoteValue(), assertWritable() for the Node writers
 docs/

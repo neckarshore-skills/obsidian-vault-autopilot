@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Current release: v0.6.0 (2026-12-10).** Releases after v0.2.0 (v0.3.0 to v0.6.0) are described in [CHANGELOG.md](CHANGELOG.md); the sections below are kept as history.
+> **Current release: v0.7.0 (2026-12-20).** Releases after v0.2.0 (v0.3.0 to v0.7.0) are described in [CHANGELOG.md](CHANGELOG.md); the sections below are kept as history.
 
 ## v0.2.0 — tag-manage v2 + first-run report home
 

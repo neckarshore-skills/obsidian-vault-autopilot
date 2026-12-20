@@ -21,6 +21,8 @@ in full before processing sensitive content.
 
 **Eleven skills** manage your vault automatically: four launch-scope skills validated to Gold-Run coverage (three stable, `property-describe` still beta), plus seven more shipped in beta and usable today.
 
+> **New in v0.7.0:** every writing run first takes a checked snapshot of the whole vault, outside the vault, and writes nothing without it ([where it lies and how to bring notes back](docs/backup-and-recovery.md#the-snapshot-each-run-takes)).
+>
 > **New in v0.6.0 (safety release):** every free-text value a skill writes (titles, descriptions) is single-quoted, and written notes are checked: by a plugin hook for Claude's Write/Edit, in code before the write for OVA's own scripts, and by a SKILL.md instruction (not a mechanism) for other script writes. If you ran `property-enrich` or `property-describe` before, check your vault (command in the [v0.6.0 release notes](CHANGELOG.md)). `note-quality-check` shows a note's content before anything goes to the trash; `skill-library-sync` no longer walks the vault root or retires live skills.
 
 ### Launch-scope skills (Gold-Run validated)
@@ -72,7 +74,7 @@ Want to help shape it? **[Open an issue](https://github.com/neckarshore-skills/o
 
 ## Safety
 
-> **This plugin performs destructive file operations on your Obsidian vault.** It moves files, renames files, changes frontmatter, and soft-deletes files to `_trash/`. There is no undo button at the plugin level. Read this section before your first run.
+> **This plugin performs destructive file operations on your Obsidian vault.** It moves files, renames files, changes frontmatter, and soft-deletes files to `_trash/`. There is no undo button. Every writing run first takes a snapshot of the vault that you can copy notes back from, on the same machine. Read this section before your first run.
 
 ### No Backup, No Mercy
 
@@ -98,6 +100,7 @@ New to this plugin? Follow the **[Getting Started](docs/getting-started.md)** gu
 | 4 | **Skill Log** | Every action is logged with timestamp, skill name, and what changed — in the note frontmatter and in `logs/run-history.md`. |
 | 5 | **Secret Detection** | Files containing API keys, recovery phrases, or financial data are detected. `inbox-sort` flags them in the report for your review; `note-rename` moves them to `_secret/` automatically. In either case, they are never silently sorted into normal categories. |
 | 6 | **Stay in the vault** | Skills judge your notes from the vault alone. A call that leaves the vault (GitHub, the web, other connected services) needs your yes to that exact call first; otherwise the signal is reported as unmeasured. See [`references/stay-in-the-vault.md`](references/stay-in-the-vault.md). |
+| 7 | **Snapshot before writing** | Before its first write, every run copies the whole vault to a folder outside it and checks the copy; without a checked copy it writes nothing. It is a rollback point on the same machine, not a backup. See [Backup and Recovery](docs/backup-and-recovery.md#the-snapshot-each-run-takes). |
 
 ### Known Limitations
 

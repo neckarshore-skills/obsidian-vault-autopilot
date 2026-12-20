@@ -18,4 +18,5 @@ scripts/detect-clone-cluster.sh
 scripts/file-times.sh
 scripts/lib/frontmatter-check.js
 scripts/validate-recipe-g.py
+scripts/vault-snapshot.js
 scripts/verify-bundle.sh

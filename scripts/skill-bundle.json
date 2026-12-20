@@ -4,6 +4,7 @@
     "ai-paste-cleanup": [
       "references/stay-in-the-vault.md",
       "scripts/lib/frontmatter-check.js",
+      "scripts/vault-snapshot.js",
       "scripts/verify-bundle.sh"
     ],
     "inbox-sort": [
@@ -25,6 +26,7 @@
       "scripts/file-times.sh",
       "scripts/lib/frontmatter-check.js",
       "scripts/validate-recipe-g.py",
+      "scripts/vault-snapshot.js",
       "scripts/verify-bundle.sh"
     ],
     "note-quality-check": [
@@ -44,6 +46,7 @@
       "scripts/file-times.sh",
       "scripts/lib/frontmatter-check.js",
       "scripts/validate-recipe-g.py",
+      "scripts/vault-snapshot.js",
       "scripts/verify-bundle.sh"
     ],
     "note-rename": [
@@ -66,6 +69,7 @@
       "scripts/file-times.sh",
       "scripts/lib/frontmatter-check.js",
       "scripts/validate-recipe-g.py",
+      "scripts/vault-snapshot.js",
       "scripts/verify-bundle.sh"
     ],
     "obsidian-bases-generator": [
@@ -82,6 +86,7 @@
       "scripts/file-times.sh",
       "scripts/lib/frontmatter-check.js",
       "scripts/validate-recipe-g.py",
+      "scripts/vault-snapshot.js",
       "scripts/verify-bundle.sh"
     ],
     "property-classify": [
@@ -101,6 +106,7 @@
       "scripts/file-times.sh",
       "scripts/lib/frontmatter-check.js",
       "scripts/validate-recipe-g.py",
+      "scripts/vault-snapshot.js",
       "scripts/verify-bundle.sh"
     ],
     "property-describe": [
@@ -120,6 +126,7 @@
       "scripts/file-times.sh",
       "scripts/lib/frontmatter-check.js",
       "scripts/validate-recipe-g.py",
+      "scripts/vault-snapshot.js",
       "scripts/verify-bundle.sh"
     ],
     "property-enrich": [
@@ -140,6 +147,7 @@
       "scripts/file-times.sh",
       "scripts/lib/frontmatter-check.js",
       "scripts/validate-recipe-g.py",
+      "scripts/vault-snapshot.js",
       "scripts/verify-bundle.sh"
     ],
     "skill-library-sync": [
@@ -156,6 +164,7 @@
       "scripts/file-times.sh",
       "scripts/lib/frontmatter-check.js",
       "scripts/validate-recipe-g.py",
+      "scripts/vault-snapshot.js",
       "scripts/verify-bundle.sh"
     ],
     "tag-manage": [
@@ -163,6 +172,7 @@
       "references/tag-convention.md",
       "references/tag-semantics.md",
       "scripts/lib/frontmatter-check.js",
+      "scripts/vault-snapshot.js",
       "scripts/verify-bundle.sh"
     ],
     "tag-organize": [
@@ -170,6 +180,7 @@
       "references/tag-convention.md",
       "references/tag-semantics.md",
       "scripts/lib/frontmatter-check.js",
+      "scripts/vault-snapshot.js",
       "scripts/verify-bundle.sh",
       "skills/tag-manage/references/tag-overrides.default.json",
       "skills/tag-manage/scripts/analysis.js",

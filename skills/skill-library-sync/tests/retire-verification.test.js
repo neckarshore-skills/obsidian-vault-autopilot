@@ -1,4 +1,6 @@
 'use strict';
+// Writers snapshot the vault first; keep the tests' snapshots out of the real store.
+process.env.OVA_SNAPSHOT_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'ova-snapstore-'));
 // The retire path must be able to tell "I looked there and it is gone" from
 // "I was never told to look" (issue #90). A note is only retired when the
 // location it itself records no longer holds a SKILL.md. Everything else is

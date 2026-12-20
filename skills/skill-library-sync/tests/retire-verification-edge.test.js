@@ -1,4 +1,6 @@
 'use strict';
+// Writers snapshot the vault first; keep the tests' snapshots out of the real store.
+process.env.OVA_SNAPSHOT_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'ova-snapstore-'));
 // Edge cases of the retirement point-check (issue #90). Kept in their own file
 // because both of them turn on how a recorded `ort` is INTERPRETED, not on the
 // classification around it.

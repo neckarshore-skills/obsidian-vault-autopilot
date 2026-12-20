@@ -41,6 +41,28 @@ A real backup satisfies three properties:
 
 Only after the backup is verified should you proceed to the [Cloning Guide](cloning-guide.md) to create the working clone you will actually run skills against.
 
+## The Snapshot Each Run Takes
+
+Before its first write, every skill copies the whole vault to a folder outside it. This is a rollback point for one run. **It does not replace your backup:** it lies on the same machine, so a lost laptop or a dead disk takes both.
+
+| # | Question | Answer |
+|---|----------|--------|
+| 1 | Where | `~/.local/state/obsidian-vault-autopilot/snapshots/` (Windows: `%LOCALAPPDATA%\obsidian-vault-autopilot\snapshots\`). Set `OVA_SNAPSHOT_DIR` for another folder; a folder inside the vault is refused. The run report names the exact path. |
+| 2 | What | Everything except `.git` and `node_modules` at the top of the vault. A symlink is saved as a link; the files it points to are not in the snapshot, and the run says so. |
+| 3 | When it fails | The skill stops before writing: copy incomplete, a file unreadable, too little disk space. |
+| 4 | Disk space | On a Mac with APFS the copy shares its space with the vault (measured: about 10 MB for a 1 GB vault with 10,200 files). Elsewhere each snapshot takes the full size of the vault. |
+| 5 | How long it stays | The ten newest, and everything younger than seven days. Older ones are deleted when a new one is taken. |
+| 6 | Privacy | The folder is readable only by your user. It holds full copies of your notes, so a note you delete from the vault can stay there until its snapshot expires; delete the folder to remove it at once. |
+| 7 | Time Machine | The folder is marked as excluded, because Time Machine would store every snapshot in full. |
+
+To bring notes back, close Obsidian and copy them from the snapshot into the vault (macOS: `ditto`, which keeps the dates). To see what changed since the snapshot:
+
+```bash
+diff -rq "<snapshot path>" "/path/to/your/vault"
+```
+
+The scripts of `ai-paste-cleanup`, `tag-manage`, `tag-organize` and `skill-library-sync` take the snapshot in code. In the other skills Claude makes the writes itself and follows the instruction in the SKILL.md; no mechanism enforces it there.
+
 ## Recovery Procedures by Failure Class
 
 ### "The skill moved files to the wrong folder"
@@ -93,7 +115,7 @@ This is the **birthday-bug** failure mode — see [incident-birthday-bug.md](inc
 
 1. **Stop running skills.** Do not try to un-run.
 2. Close Obsidian.
-3. Restore from your most recent pre-skill-run backup.
+3. Restore from the snapshot the run took (its path is in the run report), or from your most recent pre-skill-run backup.
 4. Verify the restore: file count, a sample of notes, the folder structure.
 5. Open an [issue](https://github.com/neckarshore-skills/obsidian-vault-autopilot/issues) with the run log from `logs/run-history.md` — we want to understand what happened.
 

@@ -10,6 +10,12 @@ For implementation detail and internal release notes, see [`logs/changelog.md`](
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-20
+
+### Added
+
+- **Every writing run first takes a snapshot of the vault.** Before its first write, a skill copies the whole vault to a folder outside it and checks the copy against the vault: every path and size, and the bytes of every text file. Without a checked copy it writes nothing. On a Mac with APFS a snapshot of a 1 GB vault takes about 10 MB; elsewhere it takes the full size of the vault. The ten newest stay, and everything younger than seven days. Where it lies, how to bring a note back and how to move the folder (`OVA_SNAPSHOT_DIR`): [Backup and Recovery](docs/backup-and-recovery.md#the-snapshot-each-run-takes). It is on the same machine as the vault, so it does not replace your backup. The scripts of `ai-paste-cleanup`, `tag-manage`, `tag-organize` and `skill-library-sync` take it in code; in the other skills Claude follows the instruction in the SKILL.md, and no mechanism enforces it there. The Linux and Windows copy path is tested only on macOS.
+
 ## [0.6.1] — 2026-12-15
 
 Update with `claude plugin marketplace update neckarshore-ai`, then `claude plugin update obsidian-vault-autopilot@neckarshore-ai`, and restart Claude Code. Without the new version number, `update` reports 0.6.0 as current and keeps the older files.
