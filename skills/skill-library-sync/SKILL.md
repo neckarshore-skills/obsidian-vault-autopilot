@@ -10,6 +10,8 @@ description: Use when a vault holds a library of notes about Claude Code skills 
 
 **Own files first:** `references/…` and `scripts/…` in this skill and its references are inside this skill's folder, `${CLAUDE_SKILL_DIR}` (the folder of this SKILL.md). Before the first write of a run, run `bash "${CLAUDE_SKILL_DIR}/scripts/verify-bundle.sh"`. If it does not print `OK`, or the script itself is missing, stop before writing anything and show the user its output: the skill would otherwise write without its parse check and birthtime restore. Its `SKILL_DIR=` line is this folder's absolute path: where a command in a reference says `${CLAUDE_SKILL_DIR}`, write that path.
 
+**Snapshot before writing:** before the first write, move or delete of a run, run `node "${CLAUDE_SKILL_DIR}/scripts/vault-snapshot.js" take "<vault>" --skill skill-library-sync`. That includes writes before the preview or the user's yes: new folders, frontmatter repairs, `created` fills, trashed or deleted files. It copies the whole vault to a folder outside it. If it does not print `OK snapshot`, write nothing and show the user its output. Name the snapshot path in the report. A run that writes nothing takes none.
+
 Reconcile the vault's Skill Library against the skills that actually exist: the
 user's own skills, the installed plugins, and the repositories named in the
 config. Create what is missing, re-locate what moved, retire what is gone.

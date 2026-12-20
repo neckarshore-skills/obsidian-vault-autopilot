@@ -10,6 +10,8 @@ description: Use when Obsidian vault notes have poor, generic, or uninformative 
 
 **Own files first:** `references/…` and `scripts/…` in this skill and its references are inside this skill's folder, `${CLAUDE_SKILL_DIR}` (the folder of this SKILL.md). Before the first write of a run, run `bash "${CLAUDE_SKILL_DIR}/scripts/verify-bundle.sh"`. If it does not print `OK`, or the script itself is missing, stop before writing anything and show the user its output: the skill would otherwise write without its parse check and birthtime restore. Its `SKILL_DIR=` line is this folder's absolute path: where a command in a reference says `${CLAUDE_SKILL_DIR}`, write that path.
 
+**Snapshot before writing:** before the first write, move or delete of a run, run `node "${CLAUDE_SKILL_DIR}/scripts/vault-snapshot.js" take "<vault>" --skill note-rename`. That includes writes before the preview or the user's yes: new folders, frontmatter repairs, `created` fills, trashed or deleted files. It copies the whole vault to a folder outside it. If it does not print `OK snapshot`, write nothing and show the user its output. Name the snapshot path in the report. A run that writes nothing takes none.
+
 Give poorly named vault notes clear, descriptive filenames. Rename and fix backlinks. No sorting, no restructuring.
 
 ## Principle: Core + Nahbereich + Report
@@ -160,7 +162,7 @@ Run the checks freshly each time. Do not assume a previous turn's pass result st
 
 1. **Discover vault** — resolve `${OBSIDIAN_VAULT_PATH}`. Default scope: inbox root. Confirm with user.
 2. **Scan** — list `.md` files.
-3. **Nahbereich** — detect and trash accidental notes (soft-delete to `_trash/`). Move misplaced Daily Notes to the Daily Notes folder. Log each.
+3. **Nahbereich** — **This step can write before the preview: take the snapshot right before its first write (see "Snapshot before writing"), none if there is nothing to write.** Detect and trash accidental notes (soft-delete to `_trash/`). Move misplaced Daily Notes to the Daily Notes folder. Log each.
 4. **Classify** — read title, tags, first ~30 lines (skip template boilerplate). For each note:
    - **4a. Repair corrupted quoted-key variants first (Nahbereich, sanity-check).** Call `references/yaml-sanity.md`. Verdict-routing per `references/yaml-sanity.md` § "Per-skill policy":
      - `BROKEN_KEYS_INSIDE_COLON` (shape β — F26 inside-colon): normalize via `references/yaml-edits.md` recipe (f) — handles ALL quoted-key patterns, not just `"created:"`/`"modified:"` (broadened from v0.1.0/v0.1.2 hardcoded list). After normalization, resolve duplicate-key collisions per recipe (f) Step 3 (identical → silent dedup; divergent → ABORT, see next bullet). Re-call sanity-check (idempotent fixpoint) — verdict must now be `OK`, `OK_QUOTED`, or `OK_NO_FRONTMATTER`.

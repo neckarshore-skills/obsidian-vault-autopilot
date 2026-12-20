@@ -1,4 +1,7 @@
 'use strict';
+// Writers snapshot the vault first; keep the tests' snapshots out of the real store.
+process.env.OVA_SNAPSHOT_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'ova-snapstore-'));
+{ const store = process.env.OVA_SNAPSHOT_DIR; process.on('exit', () => require('node:fs').rmSync(store, { recursive: true, force: true })); }
 // #98: a skill the library already carries under a different herkunft must be
 // matched by its recorded location, not created a second time.
 //

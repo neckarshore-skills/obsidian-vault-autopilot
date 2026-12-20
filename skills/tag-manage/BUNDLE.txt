@@ -5,4 +5,5 @@ references/stay-in-the-vault.md
 references/tag-convention.md
 references/tag-semantics.md
 scripts/lib/frontmatter-check.js
+scripts/vault-snapshot.js
 scripts/verify-bundle.sh

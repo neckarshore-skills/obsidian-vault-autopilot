@@ -1,4 +1,7 @@
 'use strict';
+// Writers snapshot the vault first; keep the tests' snapshots out of the real store.
+process.env.OVA_SNAPSHOT_DIR = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'ova-snapstore-'));
+{ const store = process.env.OVA_SNAPSHOT_DIR; process.on('exit', () => require('node:fs').rmSync(store, { recursive: true, force: true })); }
 // validate.test.js — apply-boundary guard for --from-recs sidecars (Slice 2).
 // Tier 1 (universal): op.type in {rename,remove}; logicalKey(op.from) in inventory;
 // isValidTag(op.to) for renames. Tier 2 (both-exist, DEFAULT for renames): logicalKey(op.to)

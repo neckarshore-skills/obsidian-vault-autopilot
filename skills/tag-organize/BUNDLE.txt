@@ -17,4 +17,5 @@ scripts/report-home.js
 scripts/report.js
 scripts/tags.js
 scripts/validate.js
+scripts/vault-snapshot.js
 scripts/verify-bundle.sh

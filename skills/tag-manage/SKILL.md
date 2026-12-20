@@ -10,6 +10,8 @@ description: Use when an Obsidian vault needs tag auditing, convention-complianc
 
 **Own files first:** `references/…` and `scripts/…` in this skill and its references are inside this skill's folder, `${CLAUDE_SKILL_DIR}` (the folder of this SKILL.md). Before the first write of a run, run `bash "${CLAUDE_SKILL_DIR}/scripts/verify-bundle.sh"`. If it does not print `OK`, or the script itself is missing, stop before writing anything and show the user its output: the skill would otherwise write without its parse check and birthtime restore. Its `SKILL_DIR=` line is this folder's absolute path: where a command in a reference says `${CLAUDE_SKILL_DIR}`, write that path.
 
+**Snapshot before writing:** before the first write, move or delete of a run, run `node "${CLAUDE_SKILL_DIR}/scripts/vault-snapshot.js" take "<vault>" --skill tag-manage`. That includes writes before the preview or the user's yes: new folders, frontmatter repairs, `created` fills, trashed or deleted files. It copies the whole vault to a folder outside it. If it does not print `OK snapshot`, write nothing and show the user its output. Name the snapshot path in the report. A run that writes nothing takes none.
+
 Audit a vault's existing tags, score them against the PascalCase convention, and apply guided cleanup: rename, merge, remove orphans, fix convention violations. **Cleanup normalizes and consolidates tags that already exist — it never invents new ones** (content-based auto-tagging is a later version, out of scope here).
 
 The engine is a set of deterministic Node scripts (`scripts/tags.js`, `scripts/cli.js`, `scripts/convention.js`, `scripts/config.js`, `scripts/recommend.js`, `scripts/hierarchy.js`, `scripts/report.js`). Determinism is the safety guarantee — never hand-edit notes to "clean tags." The AI reviews the report and runs the confirm gate; the scripts do every byte-level rewrite.
@@ -208,7 +210,7 @@ Letter-free numeric junk — `1`, `42`, `1-3`, `2024-01` (Apple-import numbering
 - a **Removal candidates (opt-in)** section in the report (tag + affected-note count), and
 - a **separate** `.tag-manage-removals.json` sidecar in the report directory.
 
-They are kept **out** of `.tag-manage-recommendations.json` and out of the default "apply all" — removal is destructive and irreversible (git is the only undo), so it is **opt-in per id**. Only `numeric-artifact` tags qualify; letter-bearing invalids (`Make.com`, `2prio`) and any valid tag are never proposed for removal. **Review each candidate** before applying — a bare `2025` or `42` can be an intentional year or count, not junk.
+They are kept **out** of `.tag-manage-recommendations.json` and out of the default "apply all" — removal is destructive and irreversible (the pre-write snapshot or git is the only undo), so it is **opt-in per id**. Only `numeric-artifact` tags qualify; letter-bearing invalids (`Make.com`, `2prio`) and any valid tag are never proposed for removal. **Review each candidate** before applying — a bare `2025` or `42` can be an intentional year or count, not junk.
 
 **Apply a removal** through the normal Stage-2 path (no new flags) — point `--from-recs` at the removals sidecar:
 

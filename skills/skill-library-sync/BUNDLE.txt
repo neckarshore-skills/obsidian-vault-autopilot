@@ -14,4 +14,5 @@ scripts/check-frontmatter.js
 scripts/file-times.sh
 scripts/lib/frontmatter-check.js
 scripts/validate-recipe-g.py
+scripts/vault-snapshot.js
 scripts/verify-bundle.sh

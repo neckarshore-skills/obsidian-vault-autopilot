@@ -22,6 +22,10 @@ const { renderReport, renderProposal, REPORT_MARKER_TAG } = require('./report.js
 const { loadConfig, extractJsonFence } = require('./config.js');
 const { suggestReportDir, setReportDir, setHierarchy, resolveConfigReportDir } = require('./report-home.js');
 const { validateRecs } = require('./validate.js');
+const { snapshotBeforeWrite } = require('./vault-snapshot.js');
+
+// tag-manage, or tag-organize in its generated copy.
+const SKILL = path.basename(path.dirname(__dirname));
 
 // Default mass-change ceiling: a single op touching more notes than this aborts.
 const DEFAULT_MASS_CHANGE_THRESHOLD = 50;
@@ -148,6 +152,7 @@ function applyToVault(dir, ops, opts = {}) {
     // Post-write parse check, enforced in code: validate every planned note before the
     // first write, so a batch that would break a frontmatter writes nothing.
     for (const p of planned) if (p.changed) assertWritable(p.path, p.before, p.after);
+    if (changedCount > 0) snapshotBeforeWrite(dir, SKILL); // throws: no snapshot, no write
     for (const p of planned) if (p.changed) fs.writeFileSync(p.path, p.after, 'utf8');
     wrote = true;
   }
@@ -216,7 +221,7 @@ function newRunId() {
   return `${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}-${crypto.randomBytes(3).toString('hex')}`;
 }
 
-function runAudit(dir, { date, fileStamp = '', defaultsPath, configText, reportDirAbs, nameSuffix = '', runId = newRunId() }) {
+function runAudit(dir, { date, fileStamp = '', defaultsPath, configText, reportDirAbs, nameSuffix = '', runId = newRunId(), sameRun = false }) {
   const dict = loadConfig({ defaultsPath, configText });
   const tagOpts = { body: dict.bodyTags !== 'report' };
   // Walk once: scanned files + the _-folders the scan skips (#236 blindspot).
@@ -254,6 +259,8 @@ function runAudit(dir, { date, fileStamp = '', defaultsPath, configText, reportD
     recommendations, nestRecommendations, removalRecommendations, healthScore: { conformityPct, coveragePct, singletonRatioPct }, excluded, runId });
   let reportPath = null;
   if (reportDirAbs) {
+    // sameRun: the apply before this report took the snapshot; another would hold its changes.
+    if (!sameRun) snapshotBeforeWrite(dir, SKILL);
     fs.mkdirSync(reportDirAbs, { recursive: true });
     reportPath = writeUniqueReport(reportDirAbs, `${date}${fileStamp ? ' ' + fileStamp : ''} Tag Analysis Report - Vault-wide${nameSuffix}`, report);
     fs.writeFileSync(path.join(reportDirAbs, `.tag-manage-recommendations.json`), JSON.stringify(recommendations, null, 2), 'utf8');
@@ -402,6 +409,7 @@ function runInduce(dir, { reportDirAbs, date, fileStamp = '', scope = 'Vault-wid
   // brands keeps internal-camelCase brand names whole (LinkedIn, not Linked) for parent naming.
   const clusters = clusterByName(inventory, { brands }).map((c) => ({ ...c, ...scoreCluster(c, { declaredParents }) }));
   const outDir = reportDirAbs || dir;
+  snapshotBeforeWrite(dir, SKILL);
   fs.mkdirSync(outDir, { recursive: true }); // ensure the report home exists before any write
   const outPath = path.join(outDir, '.tag-organize-clusters.json');
   fs.writeFileSync(outPath, JSON.stringify(clusters, null, 2), 'utf8');
@@ -514,7 +522,7 @@ if (require.main === module) {
       printPlan(res, write ? 'apply (WROTE)' : 'plan (dry-run, nothing written)');
       // After a successful --write apply, emit an after-changes report if --report-dir is set.
       if (write && res.wrote && reportDirAbs) {
-        const afterOut = runAudit(target, { date, fileStamp, defaultsPath, configText, reportDirAbs, nameSuffix: ' - after changes' });
+        const afterOut = runAudit(target, { date, fileStamp, defaultsPath, configText, reportDirAbs, nameSuffix: ' - after changes', sameRun: res.changedCount > 0 });
         if (afterOut.reportPath) console.error(`After-changes report written to ${afterOut.reportPath}`);
       }
       process.exit(0);

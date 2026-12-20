@@ -23,6 +23,7 @@ const { buildInventoryWithFolds } = require('./inventory.js');
 const { currentHost, sameHost } = require('./host.js');
 const { diffLibrary } = require('./diff.js');
 const { loadConfig, expandHome } = require('./config.js');
+const { snapshotBeforeWrite, SnapshotError } = require('./vault-snapshot.js');
 
 const TITLE_RE = /^Skill – (.+?)(?: \((eigen|extern|org-plugin|projekt-lokal)\))?$/;
 
@@ -312,7 +313,8 @@ function main(argv) {
         || err instanceof LibraryDirectoryMissingError
         || err instanceof IndexMalformedError
         || err instanceof IndexRowLossError
-        || err instanceof FrontmatterWriteError) {
+        || err instanceof FrontmatterWriteError
+        || err instanceof SnapshotError) {
         process.stderr.write(`${err.message}\n`);
         return 2;
       }
@@ -1089,6 +1091,9 @@ function applyPlan(vault, options = {}) {
   // The index keeps its frontmatter and intro verbatim; its rows never touch frontmatter.
   const indexFile = path.join(libraryDir, INDEX_FILE_NAME);
   assertWritable(indexFile, current(indexFile), `${indexParts.header}${indexParts.intro}`);
+
+  // This run moves and removes notes: no snapshot, no write.
+  snapshotBeforeWrite(vault, 'skill-library-sync');
 
   for (const r of renames) {
     fs.mkdirSync(path.dirname(r.to), { recursive: true });

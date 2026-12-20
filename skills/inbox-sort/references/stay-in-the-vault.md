@@ -17,7 +17,7 @@ Every call that reaches a network or a service outside the vault:
 3. Web fetch and web search tools.
 4. MCP servers other than the one serving this vault, such as mail, calendar, chat, GitHub or ticket systems.
 
-Local file access outside the vault that a skill's own spec names is not covered by this rule: reads such as skill-library-sync reading a skill library folder or the plugin's own `scripts/` and `references/`, and scratch output such as obsidian-bases-generator's scan file in the temp folder. Their spec is their gate.
+Local file access outside the vault that a skill's own spec names is not covered by this rule: reads such as skill-library-sync reading a skill library folder or the plugin's own `scripts/` and `references/`, and scratch output such as obsidian-bases-generator's scan file in the temp folder. The same goes for the pre-write snapshot, which `scripts/vault-snapshot.js` writes to a local folder outside the vault. Their spec is their gate.
 
 ## What to do instead
 
