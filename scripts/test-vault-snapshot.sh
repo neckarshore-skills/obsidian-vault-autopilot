@@ -13,7 +13,16 @@ for f in skills/*/SKILL.md; do
   s=$(basename "$(dirname "$f")"); n=$((n+1))
   grep -qF 'node "${CLAUDE_SKILL_DIR}/scripts/vault-snapshot.js" take "<vault>" --skill '"$s" "$f" \
     || { echo "FAIL: $f does not take the snapshot before its first write"; fail=1; }
+  # inbox-sort, note-rename and property-enrich repair, fill and delete before their preview,
+  # so a snapshot tied to the user's yes would come too late.
+  grep -qF "That includes writes before the preview or the user's yes" "$f" \
+    || { echo "FAIL: $f does not say that writes before the preview need the snapshot too"; fail=1; }
   [ -f "skills/$s/scripts/vault-snapshot.js" ] || { echo "FAIL: $s carries no copy of vault-snapshot.js"; fail=1; }
+done
+# Pinned: the skills whose workflow writes before the preview, with the reminder in that step.
+for s in inbox-sort note-rename property-enrich; do
+  grep -qF 'Take the snapshot first (see "Snapshot before writing"): this step writes.' "skills/$s/SKILL.md" \
+    || { echo "FAIL: $s lost the snapshot reminder in its first writing step"; fail=1; }
 done
 # Floor: an empty or shrunken loop must not pass (11 skills on 2026-12-20).
 [ "$n" -ge 11 ] || { echo "FAIL: only $n skills found, expected at least 11"; fail=1; }
